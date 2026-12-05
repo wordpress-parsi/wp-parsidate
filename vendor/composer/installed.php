@@ -3,7 +3,7 @@
         'name' => 'wordpress-parsi/wp-parsidate',
         'pretty_version' => 'dev-master',
         'version' => 'dev-master',
-        'reference' => '1eea18fc455a7b7e1ee68b64b3922413a3d4c410',
+        'reference' => '805dc394499bd5bc76e746673c349c671db899bf',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -301,7 +301,7 @@
         'wordpress-parsi/wp-parsidate' => array(
             'pretty_version' => 'dev-master',
             'version' => 'dev-master',
-            'reference' => '1eea18fc455a7b7e1ee68b64b3922413a3d4c410',
+            'reference' => '805dc394499bd5bc76e746673c349c671db899bf',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
