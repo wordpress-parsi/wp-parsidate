@@ -11,13 +11,20 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
-use WPParsidate\App\Integration\WooCommerce\{WcGateways, WooCommerceCitySelect};
+use WPParsidate\App\Integration\WooCommerce\{OrderDateRepair, WcGateways, WooCommerceCitySelect};
 use WPParsidate\Helper\{Assets, Date, Debug, Number, NumberConverter, Param, Templates};
 use WPParsidate\Admin\AdminPages;
 use WPParsidate\Core\{Names, WPP_ParsiDate};
 use WPParsidate\Settings\Settings;
 
 class WooCommerce extends Addon {
+  /**
+   * The order date changeOrderDateOnSave() settled on, kept for keepOrderDate()
+   *
+   * @var array{id: int, date: \DateTimeImmutable}|null
+   */
+  private ?array $settledOrderDate = null;
+
   public string $addonID = 'woocommerce';
 
   public string $currentTab = 'woocommerce';
@@ -49,6 +56,13 @@ class WooCommerce extends Addon {
 
     add_filter( 'woocommerce_reports_get_order_report_query', [ $this, 'fixOrderReportQueryDate' ] );
 
+    // Orders already moved 621 years ahead by the Persian WooCommerce conflict
+    // (see keepOrderDate()) can be repaired from a notice. Independent of the locale
+    // and the date setting: the broken dates stay in the database either way.
+    if ( is_admin() ) {
+      new OrderDateRepair();
+    }
+
     if ( get_locale() === 'fa_IR' ) {
       if ( $this->getSetting( 'fix_prices', false ) ) {
         add_filter( 'wc_price', [ $this, 'fixNumbersToPersian' ], 100 );
@@ -75,6 +89,9 @@ class WooCommerce extends Addon {
 
         // Convert order_date using js
         add_action( 'woocommerce_process_shop_order_meta', [ $this, 'changeOrderDateOnSave' ], 0 );
+        // Runs after every other handler: Persian WooCommerce converts order_date again
+        // at priority 100, reading the Gregorian value as Jalali (2026-11-26 -> 2648-02-15).
+        add_action( 'woocommerce_process_shop_order_meta', [ $this, 'keepOrderDate' ], PHP_INT_MAX );
         add_filter( 'woocommerce_process_product_meta', [ $this, 'validateNonVariableProductDates' ], 1000 );
         add_action( 'woocommerce_ajax_save_product_variations', [ $this, 'validateVariableProductDates' ], 1000 );
         add_action( 'woocommerce_process_shop_coupon_meta', [ $this, 'validateCouponsDate' ], 1000 );
@@ -855,6 +872,8 @@ class WooCommerce extends Addon {
 
     $order = wc_get_order( $order_id );
 
+    $this->settledOrderDate = null;
+
     if ( ! $order ) {
       return;
     }
@@ -863,7 +882,7 @@ class WooCommerce extends Addon {
       // WooCommerce replaces an empty date with time(), so an empty field (a cleared
       // field, or a screen that does not post it) moved the order date to "now" on
       // every status change. The stored date is kept instead.
-      $this->restorePostedOrderDate( $order );
+      $this->settleOrderDate( $order, $this->restorePostedOrderDate( $order ) );
 
       return;
     }
@@ -878,7 +897,7 @@ class WooCommerce extends Addon {
     if ( null === $orderDateObject ) {
       // Not a date. Give WooCommerce back the date it already has instead of letting it
       // store a Jalali string as if it were Gregorian.
-      $this->restorePostedOrderDate( $order );
+      $this->settleOrderDate( $order, $this->restorePostedOrderDate( $order ) );
 
       return;
     }
@@ -886,6 +905,7 @@ class WooCommerce extends Addon {
     // WooCommerce saves the date itself at priority 40 from these fields, so they have to
     // carry the converted date and not the Jalali one the screen posted.
     $localDate = $this->fixPostedOrderDate( $orderDateObject );
+    $this->settleOrderDate( $order, $localDate );
 
     // The screen also posts the date that is already stored: when the order is saved
     // again without touching the date, or when the converted value comes back a second
@@ -1016,16 +1036,65 @@ class WooCommerce extends Addon {
    * @return void
    * @since 6.4.1
    */
-  private function restorePostedOrderDate( $order ): void {
+  private function restorePostedOrderDate( $order ): ?\DateTimeImmutable {
     $createdDate = $order->get_date_created();
 
     if ( ! $createdDate ) {
       unset( $_POST['order_date'], $_REQUEST['order_date'] );
 
+      return null;
+    }
+
+    return $this->fixPostedOrderDate( ( new \DateTimeImmutable( '@' . $createdDate->getTimestamp() ) )->setTimezone( wp_timezone() ) );
+  }
+
+  /**
+   * Remembers the order date this request settled on, for keepOrderDate()
+   *
+   * @param \WC_Order               $order Order being saved
+   * @param \DateTimeImmutable|null $date  Local order date, null to remember nothing
+   *
+   * @return void
+   */
+  private function settleOrderDate( $order, ?\DateTimeImmutable $date ): void {
+    $this->settledOrderDate = $date ? [ 'id' => (int) $order->get_id(), 'date' => $date ] : null;
+  }
+
+  /**
+   * Puts the settled order date back if a later handler changed it
+   *
+   * changeOrderDateOnSave() leaves a Gregorian date in $_POST so that WooCommerce
+   * stores it right. Persian WooCommerce (enable_jalali_datepicker, on by default)
+   * reads the same field at priority 100 and always takes it as Jalali, so the
+   * order moved 621 years ahead (2026-11-26 -> 2648-02-15, shown as
+   * "26 Bahman 2026") whenever it was saved from the edit screen.
+   *
+   * @param int $order_id Order ID
+   *
+   * @return void
+   */
+  public function keepOrderDate( $order_id ): void {
+    $settled                = $this->settledOrderDate;
+    $this->settledOrderDate = null;
+
+    if ( ! $settled || $settled['id'] !== (int) $order_id ) {
       return;
     }
 
-    $this->fixPostedOrderDate( ( new \DateTimeImmutable( '@' . $createdDate->getTimestamp() ) )->setTimezone( wp_timezone() ) );
+    $order = wc_get_order( $order_id );
+
+    if ( ! $order ) {
+      return;
+    }
+
+    $createdDate = $order->get_date_created();
+
+    if ( $createdDate && $createdDate->getTimestamp() === $settled['date']->getTimestamp() ) {
+      return;
+    }
+
+    $order->set_date_created( $settled['date']->format( 'Y-m-d H:i:s' ) );
+    $order->save();
   }
 
   /**

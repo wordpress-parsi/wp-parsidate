@@ -68,6 +68,9 @@ ParsiDate is a powerful plugin developed by Persian contributors to enhance the 
 
 == Upgrade Notice ==
 
+= 6.6.2 =
+Fixes order dates moved 621 years ahead (e.g. "26 Bahman 2026") when an order is saved with Persian WooCommerce active, and repairs the orders already affected. / رفع به‌هم‌ریختگی تاریخ سفارش‌ها در کنار ووکامرس فارسی و اصلاح سفارش‌های قبلی.
+
 = 6.6.1 =
 Fixes a "regular expression is too large" warning on long pages, where numbers were not converted. / رفع هشدار «regular expression is too large» در صفحه‌های طولانی.
 
@@ -75,6 +78,10 @@ Fixes a "regular expression is too large" warning on long pages, where numbers w
 If you use a Parsi Date bank gateway (Parsian, Pasargad, Mellat, Melli), install ParsiGate: the gateways will be removed from Parsi Date in version 7.0. / اگر از درگاه بانکی پارسی‌دیت استفاده می‌کنید، پارسی‌گیت را نصب کنید؛ درگاه‌ها در نسخه‌ی ۷.۰ حذف می‌شوند.
 
 == Changelog ==
+
+= 6.6.2 =
+* Fix: With Persian WooCommerce active, saving an order from the edit screen (e.g. changing its status) moved the order date 621 years ahead, shown as "26 Bahman 2026" instead of "5 Azar 1405". Persian WooCommerce reads the order date again as Jalali after Parsi Date has converted it; Parsi Date now restores the right date after every other handler
+* New: A notice lists the orders whose date was already moved this way and repairs them in one click; the previous date is kept in each order's notes
 
 = 6.6.1 =
 * Fix: "preg_split(): Compilation failed: regular expression is too large" warning on long posts and page-builder pages (about 1500 tags or more), where digits in the content were left unconverted
