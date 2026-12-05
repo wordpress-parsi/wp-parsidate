@@ -89,6 +89,20 @@ class WPP_ParsiDate {
 
     for ( $i = 0; $i < $len; $i ++ ) {
       switch ( $format[ $i ] ) {
+        // An escaped character is printed as it is, as date() does: "\a\t" is "at",
+        // not the am/pm marker and the days in the month. The character may take
+        // several bytes ("\س\ا\ع\ت"), so its UTF-8 continuation bytes go with it.
+        case '\\':
+          if ( $i + 1 < $len ) {
+            $i ++;
+            $out .= $format[ $i ];
+
+            while ( $i + 1 < $len && ( ord( $format[ $i + 1 ] ) & 0xC0 ) === 0x80 ) {
+              $i ++;
+              $out .= $format[ $i ];
+            }
+          }
+          break;
         //day
         case'd':
           $out .= ( $date['mday'] < 10 ) ? '0' . $date['mday'] : $date['mday'];

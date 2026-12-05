@@ -167,4 +167,14 @@ class DateConversionTest extends WP_UnitTestCase {
   public function test_gregdate_keeps_time_components(): void {
     $this->assertSame( '2024-03-20 15:04:05', gregdate( 'Y-m-d H:i:s', '1403-01-01 15:04:05' ) );
   }
+
+  public function test_parsidate_prints_escaped_characters_as_they_are(): void {
+    // Multibyte: "\س\ا\ع\ت" is the word, without backslashes.
+    $this->assertSame( '1403-01-01 ساعت 15:04', parsidate( 'Y-m-d \\س\\ا\\ع\\ت H:i', '2024-03-20 15:04:05', 'eng' ) );
+    // Latin: "\a\t" is "at", not the am/pm marker and the days in the month.
+    $this->assertSame( 'فروردین 1, 1403 at 3:04', parsidate( 'F j, Y \\a\\t g:i', '2024-03-20 15:04:05', 'eng' ) );
+    // An escaped backslash and a trailing backslash.
+    $this->assertSame( '1403\\01', parsidate( 'Y\\\\m', '2024-03-20', 'eng' ) );
+    $this->assertSame( '1403', parsidate( 'Y\\', '2024-03-20', 'eng' ) );
+  }
 }
