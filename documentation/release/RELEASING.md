@@ -93,7 +93,7 @@ modifies the Git checkout.
 
 ## 3. Publish to WordPress.org SVN
 
-The examples below use a local SVN checkout at `D:\WorkSpaces\wp\wp-parsidate`
+The examples below use a local SVN checkout at `C:\svn\wp-parsidate`
 and TortoiseSVN. Adjust the path if your checkout lives elsewhere.
 
 ### 3a. Recommended: update trunk, then copy trunk to the tag
@@ -102,7 +102,7 @@ This is the standard WordPress.org flow and uploads the plugin once, then lets
 SVN copy it to the tag on the server.
 
 1. **Update the working copy.** Right-click the SVN root
-   (`D:\WorkSpaces\wp\wp-parsidate`) → **SVN Update**. Resolve any conflicts
+   (`C:\svn\wp-parsidate`) → **SVN Update**. Resolve any conflicts
    before continuing.
 2. **Replace the contents of `trunk`.** Open `trunk` in Explorer, select
    everything inside it (not the `trunk` folder itself), right-click →
