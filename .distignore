@@ -4,7 +4,14 @@
 /.git
 /.github
 /.wordpress-org
+/.agents
+/.cloud-attachments
+/.freebuff
+/.worktrees
 /bin
+
+# Release output
+/dist
 
 # Node / build tooling
 /node_modules
@@ -17,17 +24,15 @@ webpack.config.js
 # Source files (built files are shipped instead)
 /assets/scss
 /assets/js-admin-src
+/assets/js-src
 
 # Testing
 /tests
 phpunit.xml.dist
 .phpunit.result.cache
 
-# Composer (only needed for development)
-composer.json
-composer.lock
-
 # Docs
+/documentation
 README.md
 
 # Editor / OS files

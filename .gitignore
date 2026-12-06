@@ -1,6 +1,7 @@
 .idea/
 .ftpconfig
 node_modules
+/dist/
 .phpunit.result.cache
 /.freebuff
 /.agents/tasks

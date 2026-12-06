@@ -154,17 +154,19 @@ One of those tests rebuilds `assets/js-admin` from `assets/js-admin-src` with we
 
 ### Releasing
 
-Nothing is published automatically; the release ZIP is built and uploaded by hand.
+Releases are built locally and published to WordPress.org SVN by hand; nothing is published automatically.
 
 1. Set `Version:` in `wp-parsidate.php` and `Stable tag:` in `readme.txt` to the new version.
 2. Add the `= x.y.z =` changelog entry to `readme.txt` — `ReleaseTest` fails without it.
 3. Run the suites: `composer test` and `npm run test:js`.
-4. Tag and push (`git tag 6.6 && git push origin 6.6`); the tag reruns both suites in GitHub Actions as a final check.
-5. Remove the development packages before building the ZIP: `composer release`. The committed `vendor/` holds PHPUnit and its dependencies, and its autoloader loads PHPUnit files on every request. Never leave them out with `.distignore` instead: the autoloader would still require them and every site would get a fatal error.
-6. Check the result: `vendor/phpunit` must not exist and `vendor/composer/autoload_files.php` must not mention `phpunit` or `yoast`.
-7. Build the ZIP / copy to SVN, then restore the development packages with `composer install`.
+4. Tag and push (`git tag 6.6.2 && git push origin master 6.6.2`); the tag reruns both suites in GitHub Actions as a final check.
+5. Build the release directory: `php bin/build-release.php` (or `composer build-release`). It reads the version from the plugin header, refuses a dirty tree or mismatched metadata, copies only tracked files allowed by `.distignore`, runs `composer install --no-dev` in a staging copy so the checkout keeps PHPUnit, and verifies the result. The output is:
+   - `dist/<version>/` — exactly the files to put in the SVN tag
+   - `dist/wp-parsidate-<version>.zip` — an installable test build
+6. Publish the tag to WordPress.org SVN with TortoiseSVN, following [documentation/release/RELEASING.md](documentation/release/RELEASING.md).
+7. Optionally install the ZIP on a test site.
 
-Files listed in `.distignore` are left out of the ZIP.
+The build never modifies the Git checkout, so `vendor/` keeps PHPUnit for the next `composer test`. Files listed in `.distignore` are left out of the build; `composer.json` and `composer.lock` are kept, as recommended by the WordPress.org plugin team.
 
 ## Contributors
 
