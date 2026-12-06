@@ -4,7 +4,7 @@ Donate link: https://wp-parsi.com/support/
 Tags: Shamsi, Persian, Jalali, WooCommerce, ووکامرس
 Requires at least: 5.3
 Tested up to: 7.1
-Stable tag: 6.6.1
+Stable tag: 6.6.2
 Requires PHP: 7.4
 License: GPLv3
 
@@ -82,6 +82,7 @@ If you use a Parsi Date bank gateway (Parsian, Pasargad, Mellat, Melli), install
 = 6.6.2 =
 * Fix: With Persian WooCommerce active, saving an order from the edit screen (e.g. changing its status) moved the order date 621 years ahead, shown as "26 Bahman 2026" instead of "5 Azar 1405". Persian WooCommerce reads the order date again as Jalali after Parsi Date has converted it; Parsi Date now restores the right date after every other handler
 * New: A notice lists the orders whose date was already moved this way and repairs them in one click; the previous date is kept in each order's notes
+* Fix: Backslash escapes in date formats were printed instead of applied, so `F j, Y \a\t g:i` rendered as `\ق.ظ\۳۰` instead of "at". Escaped characters, including Persian letters, now print literally as PHP's `date()` does
 
 = 6.6.1 =
 * Fix: "preg_split(): Compilation failed: regular expression is too large" warning on long posts and page-builder pages (about 1500 tags or more), where digits in the content were left unconverted
