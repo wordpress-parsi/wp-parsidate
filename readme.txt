@@ -37,6 +37,10 @@ ParsiDate is a powerful plugin developed by Persian contributors to enhance the 
   - Installment gateways: SnappPay, Tara, Digipay, Azki
   - Intermediary gateways: Zibal, Zarinpal, PayPing, Aghayepardakht
   - Test gateway for simulating purchases without a bank account
+* Order SMS notifications through Iranian SMS panels with the free [ParsiSMS](https://wordpress.org/plugins/parsisms/) plugin
+  - Panels: Kavenegar, MeliPayamak, IPPanel, Mediana, SMS.ir
+  - Create and manage your panel's templates (patterns) right from WordPress, with their approval status
+  - Messages for every order status, postal tracking code, and store managers (new order, low or out of stock)
 
 = Text & Character Processing =
 * Arabic to Persian - Automatic character conversion (ي/ك to ی/ک)
