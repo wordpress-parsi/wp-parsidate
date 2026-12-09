@@ -6,6 +6,7 @@ class Integration {
   public function __construct() {
     // Recommended
     new ParsigateDemo();
+    new ParsiSmsDemo();
     new TapChatDemo();
     new PLoadDemo();
 
