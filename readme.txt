@@ -83,6 +83,9 @@ If you use a Parsi Date bank gateway (Parsian, Pasargad, Mellat, Melli), install
 
 == Changelog ==
 
+= 6.6.3 =
+* Fix: Machine-readable dates (ISO 8601, RFC, Unix timestamp) were converted to Jalali, so the post date block's `<time datetime>` was 3.5 hours off and Rank Math's `article:published_time` was invalid. These formats now stay Gregorian and keep the site timezone [#365](https://github.com/wordpress-parsi/wp-parsidate/issues/365)
+
 = 6.6.2 =
 * Fix: With Persian WooCommerce active, saving an order from the edit screen (e.g. changing its status) moved the order date 621 years ahead, shown as "26 Bahman 2026" instead of "5 Azar 1405". Persian WooCommerce reads the order date again as Jalali after Parsi Date has converted it; Parsi Date now restores the right date after every other handler
 * New: A notice lists the orders whose date was already moved this way and repairs them in one click; the previous date is kept in each order's notes

@@ -59,8 +59,10 @@ class FixDates {
       return $date;
     }
 
-    // The Unix timestamp format is timezone-independent. Preserve WordPress' output.
-    if ( 'U' === $format ) {
+    // Machine-readable formats (ISO 8601, RFC, Unix timestamp) must keep
+    // WordPress' Gregorian output. Converting them to Jalali breaks feeds,
+    // structured data and anything that parses the value.
+    if ( $this->isMachineDateFormat( $format ) ) {
       return $date;
     }
 
@@ -115,6 +117,11 @@ class FixDates {
       return $date;
     }
 
+    // Keep machine-readable formats Gregorian, like fixWpDate().
+    if ( $this->isMachineDateFormat( $format ) ) {
+      return $date;
+    }
+
     return $this->formatDate( $format, $timestamp, $date );
   }
 
@@ -160,8 +167,8 @@ class FixDates {
     if ( empty( $format ) ) {
       $format = (string) get_option( 'date_format' );
     }
-    if ( 'c' === $format || HookDeactivator::checkDisable() ) {
-      return gmdate( $format, strtotime( $comment->comment_date ) );
+    if ( HookDeactivator::checkDisable() || $this->isMachineDateFormat( $format ) ) {
+      return (string) $comment_date;
     }
 
     return $this->formatDate( $format, $comment->comment_date, $comment_date );
@@ -185,8 +192,8 @@ class FixDates {
     if ( empty( $format ) ) {
       $format = (string) get_option( 'time_format' );
     }
-    if ( HookDeactivator::checkDisable() ) {
-      return gmdate( $format, strtotime( $comment->comment_date ) );
+    if ( HookDeactivator::checkDisable() || $this->isMachineDateFormat( $format ) ) {
+      return (string) $time;
     }
 
     return $this->formatDate( $format, $comment->comment_date, $time );
@@ -207,10 +214,9 @@ class FixDates {
       return (string) $time;
     }
 
-    if ( 'c' === $format ) {
-      return gmdate( $format, strtotime( $post->post_modified ) );
-    }
-
+    // WordPress already formatted the date in the site timezone. The old
+    // gmdate() workaround read the local post_modified as UTC and shifted the
+    // value whenever the caller asked for an ISO 8601 date.
     return (string) $time;
   }
 
@@ -238,8 +244,8 @@ class FixDates {
       $format = (string) get_option( 'time_format' );
     }
 
-    if ( HookDeactivator::checkDisable() ) {
-      return gmdate( $format, strtotime( $post->post_date ) );
+    if ( HookDeactivator::checkDisable() || $this->isMachineDateFormat( $format ) ) {
+      return (string) $time;
     }
 
     return $this->formatDate( $format, $post->post_date, (string) $time );
@@ -272,8 +278,8 @@ class FixDates {
       $format = (string) get_option( 'date_format', 'F j, Y' );
     }
 
-    if ( 'c' === $format || HookDeactivator::checkDisable() ) {
-      return gmdate( $format, strtotime( $post->post_date ) );
+    if ( HookDeactivator::checkDisable() || $this->isMachineDateFormat( $format ) ) {
+      return (string) $time;
     }
 
     return $this->formatDate( $format, gmdate( 'Y-m-d H:i:s', strtotime( $post->post_date ) ), (string) $time );
@@ -328,15 +334,16 @@ class FixDates {
   }
 
   /**
-   * Determines whether a given date format is suitable for dual-date display.
+   * Determines whether a format is machine-readable (ISO 8601, RFC, timestamp).
    *
-   * Machine-readable formats (e.g. ISO 8601, RFC, Unix timestamp) are excluded.
+   * These formats must stay Gregorian, timezone-aware and untouched: feeds,
+   * structured data, REST clients and plugins parse them.
    *
    * @param string $format PHP date format string to evaluate.
    *
-   * @return bool True if the format contains human-readable date components, false otherwise.
+   * @return bool True if the format is machine-readable.
    */
-  private function isDualDateFormat( string $format ): bool {
+  private function isMachineDateFormat( string $format ): bool {
     // Built once per request: this filter runs on every rendered date.
     static $machineFormats = null;
 
@@ -363,7 +370,20 @@ class FixDates {
       ] );
     }
 
-    if ( in_array( $format, $machineFormats, true ) ) {
+    return in_array( $format, $machineFormats, true );
+  }
+
+  /**
+   * Determines whether a given date format is suitable for dual-date display.
+   *
+   * Machine-readable formats (e.g. ISO 8601, RFC, Unix timestamp) are excluded.
+   *
+   * @param string $format PHP date format string to evaluate.
+   *
+   * @return bool True if the format contains human-readable date components, false otherwise.
+   */
+  private function isDualDateFormat( string $format ): bool {
+    if ( $this->isMachineDateFormat( $format ) ) {
       return false;
     }
 

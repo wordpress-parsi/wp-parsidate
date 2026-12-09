@@ -27,7 +27,17 @@ class RankMath extends Addon {
 
   /* @method */
   public function convert( $datetime, $format = 'c' ) {
-    return gregdate( $format, Number::toEnglish( $datetime ) );
+    $datetime = Number::toEnglish( (string) $datetime );
+
+    // WordPress now returns machine-readable formats as Gregorian ISO 8601
+    // strings that already carry the site's UTC offset. Re-running those
+    // through gregdate() would read the local wall time as UTC and shift the
+    // value by the timezone offset, so only convert actual Jalali dates.
+    if ( ! preg_match( '/^\s*(\d{4})/', $datetime, $matches ) || (int) $matches[1] >= WPP_ParsiDate::GREGORIAN_YEAR_START ) {
+      return $datetime;
+    }
+
+    return gregdate( $format, $datetime );
   }
 
   /* @hook */
