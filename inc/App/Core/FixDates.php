@@ -10,7 +10,7 @@ namespace WPParsidate\App\Core;
 use DateTimeZone;
 use WPParsidate\App\Tools\HookDeactivator;
 use WPParsidate\Core\Names;
-use WPParsidate\Helper\{Number, WordPress};
+use WPParsidate\Helper\{Date, Number, WordPress};
 use WPParsidate\Settings\Settings;
 
 class FixDates {
@@ -62,7 +62,7 @@ class FixDates {
     // Machine-readable formats (ISO 8601, RFC, Unix timestamp) must keep
     // WordPress' Gregorian output. Converting them to Jalali breaks feeds,
     // structured data and anything that parses the value.
-    if ( $this->isMachineDateFormat( $format ) ) {
+    if ( Date::isMachineDateFormat( $format ) ) {
       return $date;
     }
 
@@ -118,7 +118,7 @@ class FixDates {
     }
 
     // Keep machine-readable formats Gregorian, like fixWpDate().
-    if ( $this->isMachineDateFormat( $format ) ) {
+    if ( Date::isMachineDateFormat( $format ) ) {
       return $date;
     }
 
@@ -167,7 +167,7 @@ class FixDates {
     if ( empty( $format ) ) {
       $format = (string) get_option( 'date_format' );
     }
-    if ( HookDeactivator::checkDisable() || $this->isMachineDateFormat( $format ) ) {
+    if ( HookDeactivator::checkDisable() || Date::isMachineDateFormat( $format ) ) {
       return (string) $comment_date;
     }
 
@@ -192,7 +192,7 @@ class FixDates {
     if ( empty( $format ) ) {
       $format = (string) get_option( 'time_format' );
     }
-    if ( HookDeactivator::checkDisable() || $this->isMachineDateFormat( $format ) ) {
+    if ( HookDeactivator::checkDisable() || Date::isMachineDateFormat( $format ) ) {
       return (string) $time;
     }
 
@@ -244,7 +244,7 @@ class FixDates {
       $format = (string) get_option( 'time_format' );
     }
 
-    if ( HookDeactivator::checkDisable() || $this->isMachineDateFormat( $format ) ) {
+    if ( HookDeactivator::checkDisable() || Date::isMachineDateFormat( $format ) ) {
       return (string) $time;
     }
 
@@ -278,7 +278,7 @@ class FixDates {
       $format = (string) get_option( 'date_format', 'F j, Y' );
     }
 
-    if ( HookDeactivator::checkDisable() || $this->isMachineDateFormat( $format ) ) {
+    if ( HookDeactivator::checkDisable() || Date::isMachineDateFormat( $format ) ) {
       return (string) $time;
     }
 
@@ -334,46 +334,6 @@ class FixDates {
   }
 
   /**
-   * Determines whether a format is machine-readable (ISO 8601, RFC, timestamp).
-   *
-   * These formats must stay Gregorian, timezone-aware and untouched: feeds,
-   * structured data, REST clients and plugins parse them.
-   *
-   * @param string $format PHP date format string to evaluate.
-   *
-   * @return bool True if the format is machine-readable.
-   */
-  private function isMachineDateFormat( string $format ): bool {
-    // Built once per request: this filter runs on every rendered date.
-    static $machineFormats = null;
-
-    if ( null === $machineFormats ) {
-      $machineFormats = array_filter( [
-        'c',
-        'r',
-        'U',
-        'u',
-        'timestamp',
-        DATE_ATOM,
-        DATE_COOKIE,
-        DATE_ISO8601,
-        DATE_RFC822,
-        DATE_RFC850,
-        DATE_RFC1036,
-        DATE_RFC1123,
-        DATE_RFC2822,
-        DATE_RFC3339,
-        defined( 'DATE_RFC3339_EXTENDED' ) ? DATE_RFC3339_EXTENDED : null,
-        defined( 'DATE_RFC7231' ) ? DATE_RFC7231 : null,
-        DATE_RSS,
-        DATE_W3C,
-      ] );
-    }
-
-    return in_array( $format, $machineFormats, true );
-  }
-
-  /**
    * Determines whether a given date format is suitable for dual-date display.
    *
    * Machine-readable formats (e.g. ISO 8601, RFC, Unix timestamp) are excluded.
@@ -383,7 +343,7 @@ class FixDates {
    * @return bool True if the format contains human-readable date components, false otherwise.
    */
   private function isDualDateFormat( string $format ): bool {
-    if ( $this->isMachineDateFormat( $format ) ) {
+    if ( Date::isMachineDateFormat( $format ) ) {
       return false;
     }
 

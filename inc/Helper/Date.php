@@ -71,6 +71,46 @@ class Date {
   }
 
   /**
+   * Determines whether a date format is machine-readable (ISO 8601, RFC, Unix timestamp).
+   *
+   * These formats must stay Gregorian, timezone-aware and untouched: feeds,
+   * structured data, REST clients and plugins parse them.
+   *
+   * @param string $format PHP date format string to evaluate.
+   *
+   * @return bool True if the format is machine-readable.
+   */
+  public static function isMachineDateFormat( string $format ): bool {
+    // Built once per request: this runs on every rendered date.
+    static $machineFormats = null;
+
+    if ( null === $machineFormats ) {
+      $machineFormats = array_filter( [
+        'c',
+        'r',
+        'U',
+        'u',
+        'timestamp',
+        DATE_ATOM,
+        DATE_COOKIE,
+        DATE_ISO8601,
+        DATE_RFC822,
+        DATE_RFC850,
+        DATE_RFC1036,
+        DATE_RFC1123,
+        DATE_RFC2822,
+        DATE_RFC3339,
+        defined( 'DATE_RFC3339_EXTENDED' ) ? DATE_RFC3339_EXTENDED : null,
+        defined( 'DATE_RFC7231' ) ? DATE_RFC7231 : null,
+        DATE_RSS,
+        DATE_W3C,
+      ] );
+    }
+
+    return in_array( $format, $machineFormats, true );
+  }
+
+  /**
    * Determines is gregorian/shamsi date string
    *
    * @param string $dateString Date string

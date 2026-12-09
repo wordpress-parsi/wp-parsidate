@@ -72,4 +72,26 @@ class DateValidationTest extends WP_UnitTestCase {
       Date::isDateString( $input, 'Y-m-d' )
     );
   }
+
+  /**
+   * @return array<string, array{string, bool}>
+   */
+  public function machine_date_format_provider(): array {
+    return array(
+      'DATE_ATOM'       => array( DATE_ATOM, true ),
+      'ISO 8601 offset' => array( 'Y-m-d\TH:i:sP', true ),
+      'RFC 2822'        => array( DATE_RFC2822, true ),
+      'Unix timestamp'  => array( 'U', true ),
+      'date only'       => array( 'Y-m-d', false ),
+      'time only'       => array( 'H:i', false ),
+      'localized date'  => array( 'j F Y', false ),
+    );
+  }
+
+  /**
+   * @dataProvider machine_date_format_provider
+   */
+  public function test_machine_date_format_detection( string $format, bool $expected ): void {
+    $this->assertSame( $expected, Date::isMachineDateFormat( $format ) );
+  }
 }
