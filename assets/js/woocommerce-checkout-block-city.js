@@ -306,9 +306,9 @@
     }
   }
 
-  function WpPdWcCitySelectorStart() {
+  const WpPdWcCitySelectorStart = function () {
     new WpPdWcCitySelector(window.WpPdWcBlockCityData);
-  }
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', WpPdWcCitySelectorStart);
