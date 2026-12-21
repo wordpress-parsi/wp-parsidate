@@ -154,7 +154,15 @@ class WooCommerceEmailDateTest extends WP_UnitTestCase {
 
   public function test_dual_date_does_not_block_conversion_without_shamsi_dates(): void {
     $enableDualDate = static function ( $value, $key ) {
-      return 'dual_date' === $key ? true : $value;
+      if ( 'dual_date' === $key ) {
+        return true;
+      }
+
+      if ( 'persian_date' === $key ) {
+        return false;
+      }
+
+      return $value;
     };
 
     add_filter( 'wp_parsidate_get_setting', $enableDualDate, 1000000, 2 );

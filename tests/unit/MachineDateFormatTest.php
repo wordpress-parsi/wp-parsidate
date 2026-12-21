@@ -117,6 +117,12 @@ class MachineDateFormatTest extends WP_UnitTestCase {
     $this->assertSame( '2026-12-02T02:50:57+03:30', get_the_date( 'c', $post ) );
   }
 
+  public function test_post_time_iso_uses_site_timezone(): void {
+    $post = $this->createPost();
+
+    $this->assertSame( '2026-12-02T02:50:57+03:30', get_the_time( 'c', $post ) );
+  }
+
   public function test_modified_date_iso_uses_site_timezone(): void {
     $post = $this->createPost();
 
@@ -135,6 +141,27 @@ class MachineDateFormatTest extends WP_UnitTestCase {
     );
 
     $this->assertSame( '2026-12-02T02:50:57+03:30', get_comment_date( 'c', get_comment( $comment_id ) ) );
+  }
+
+  public function test_comment_time_iso_uses_site_timezone(): void {
+    global $comment;
+
+    $post       = $this->createPost();
+    $comment_id = self::factory()->comment->create(
+      array(
+        'comment_post_ID'  => $post->ID,
+        'comment_date'     => '2026-12-02 02:50:57',
+        'comment_date_gmt' => '2026-12-01 23:20:57',
+        'comment_approved' => 1,
+      )
+    );
+    $comment    = get_comment( $comment_id );
+
+    try {
+      $this->assertSame( '2026-12-02T02:50:57+03:30', get_comment_time( 'c', false, true, $comment ) );
+    } finally {
+      $comment = null;
+    }
   }
 
   public function test_human_date_format_still_converts_to_jalali(): void {
