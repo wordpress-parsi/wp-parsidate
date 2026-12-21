@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
 use WPParsidate\App\Integration\WooCommerce\{OrderDateRepair, WcGateways, WooCommerceCitySelect};
-use WPParsidate\Helper\{Assets, Date, Debug, Number, NumberConverter, Param, Templates};
+use WPParsidate\Helper\{Assets, Date, Debug, Number, NumberConverter, Param, Templates, TextProtector};
 use WPParsidate\Admin\AdminPages;
 use WPParsidate\Core\{Names, WPP_ParsiDate};
 use WPParsidate\Settings\Settings;
@@ -124,6 +124,11 @@ class WooCommerce extends Addon {
         add_filter( 'woocommerce_validate_phone', [ $this, 'validatePhone' ], 10, 3 );
       }
 
+      if ( $this->getSetting( 'fix_email_content_dates', false ) ) {
+        // Runs before convertEmailContentNumbers() so number conversion also applies to converted dates.
+        add_filter( 'woocommerce_mail_content', [ $this, 'convertEmailContentDates' ], 9 );
+      }
+
       if ( $this->getSetting( 'fix_email_content_numbers', false ) ) {
         add_filter( 'woocommerce_mail_content', [ $this, 'convertEmailContentNumbers' ] );
       }
@@ -158,6 +163,53 @@ class WooCommerce extends Addon {
 
   public function convertEmailContentNumbers( $message ): string {
     return NumberConverter::convertContent( $message );
+  }
+
+  /**
+   * Converts Gregorian dates in WooCommerce email content to Shamsi dates
+   *
+   * Only visible text is converted: tags, attributes and script/style blocks are
+   * protected by TextProtector first, and URLs in plain text are skipped so their
+   * path segments are never rewritten. When Shamsi dates and dual dates are both
+   * enabled, dates are already shown in both calendars and are left untouched.
+   *
+   * @param mixed $message Email content
+   *
+   * @return string
+   * @since 6.7
+   */
+  public function convertEmailContentDates( $message ): string {
+    if ( ! is_string( $message ) || $message === '' ) {
+      return '';
+    }
+
+    // Dual dates already show both calendars; converting the Gregorian half would duplicate it.
+    if ( Settings::get( 'persian_date', false ) && Settings::get( 'dual_date', false ) ) {
+      return $message;
+    }
+
+    $protected = [];
+    $working   = TextProtector::protect( $message, $protected );
+
+    if ( $working === null ) {
+      return $message;
+    }
+
+    // Keep URLs in plain text untouched: their path may look like a date.
+    $working = preg_replace_callback(
+                 '~https?://[^\s<>"\']+~i',
+                 static function ( array $matches ) use ( &$protected ): string {
+                   return TextProtector::protectFragment( $matches[0], $protected );
+                 },
+                 $working
+               ) ?? $working;
+
+    $working = Date::convertGregorianDateStrings(
+      $working,
+      [ (string) Settings::get( 'months_name_type', 'persian' ), 'english' ]
+    );
+
+    return TextProtector::restore( $working, $protected );
   }
 
   /**
@@ -1051,8 +1103,8 @@ class WooCommerce extends Addon {
   /**
    * Remembers the order date this request settled on, for keepOrderDate()
    *
-   * @param \WC_Order               $order Order being saved
-   * @param \DateTimeImmutable|null $date  Local order date, null to remember nothing
+   * @param \WC_Order $order Order being saved
+   * @param \DateTimeImmutable|null $date Local order date, null to remember nothing
    *
    * @return void
    */
@@ -1373,6 +1425,14 @@ class WooCommerce extends Addon {
           'id'    => 'woo_email_start_grid',
           'title' => esc_html__( 'Email', 'wp-parsidate' ),
           'type'  => 'startGrid',
+        ),
+        'fix_email_content_dates'   => array(
+          'id'       => 'fix_email_content_dates',
+          'title'    => esc_html__( 'Convert dates in email content', 'wp-parsidate' ),
+          'desc'     => esc_html__( 'Convert Gregorian dates to Shamsi', 'wp-parsidate' ),
+          'type'     => 'toggle',
+          'default'  => false,
+          'sanitize' => 'bool'
         ),
         'fix_email_content_numbers' => array(
           'id'       => 'fix_email_content_numbers',

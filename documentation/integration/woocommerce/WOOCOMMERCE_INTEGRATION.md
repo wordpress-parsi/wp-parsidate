@@ -13,21 +13,22 @@ ParsiDate integration for WooCommerce. This addon is registered in `inc/App/Inte
 
 ## Settings
 
-`fix_prices`, `fix_persian_postcode`, `fix_persian_phone`, `dropdown_cities`, `validate_postcode`, `validate_phone`, `analytics_shamsi_date`, `fix_email_content_numbers` — all default `false`. Settings via `addTabSettings()`.
+`fix_prices`, `fix_persian_postcode`, `fix_persian_phone`, `dropdown_cities`, `validate_postcode`, `validate_phone`, `analytics_shamsi_date`, `fix_email_content_dates`, `fix_email_content_numbers` — all default `false`. Settings via `addTabSettings()`.
 
 ## Behavior
 
-- Persian/English digits in prices, checkout, postcode and phone; Iranian phone/postcode validation; city dropdown (classic + block checkout); Jalali admin dates/datepickers; analytics overlay; email number handling; legacy gateway support and ParsiGate migration via `WcGateways`.
+- Persian/English digits in prices, checkout, postcode and phone; Iranian phone/postcode validation; city dropdown (classic + block checkout); Jalali admin dates/datepickers; analytics overlay; email number and date handling; legacy gateway support and ParsiGate migration via `WcGateways`.
 
 ## Files and assets
 
 - Implementation: `inc/App/Integration/WooCommerce.php`
 - Assets: `assets/js/woocommerce-checkout-block-city{,.min}.js`, `assets/js/city-select.js`, `assets/js-admin/woocommerce{,.min}.js`, `assets/css-admin/woocommerce{,.min}.css`, `assets/js-admin/woocommerce-analytics{,.min}.js`, `assets/js-admin/wc-pg-blocks/wpp-wc-*-pg{,.min}.js`.
-- Tests: No dedicated integration test.
+- Tests: `tests/unit/WooCommerceEmailDateTest.php`.
 - Documentation: This document.
 
 ## Notes
 
+- `fix_email_content_dates` converts Gregorian dates in visible email text to Shamsi using English month names and the configured `months_name_type` month names, respecting `conv_dates` for digits. Markup and plain-text URLs are protected; dates are skipped when both `persian_date` and `dual_date` are enabled because they already show both calendars.
 - Declares HPOS/product caching compatibility.
 - Gateway code lives under `inc/App/Integration/WooCommerce/`.
 
