@@ -302,6 +302,8 @@
     }
   }
 
+  // Must stay a const binding: Terser's if_return pass can hoist the class
+  // out of scope when this is a function declaration (see PR #366).
   const WpPdWcCitySelectorStart = function () {
     new WpPdWcCitySelector(window.WpPdWcBlockCityData);
   };

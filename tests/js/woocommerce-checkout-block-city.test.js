@@ -207,7 +207,7 @@ function createHarness(options = {}) {
             return {
               getCustomerData() {
                 return {
-                  billingAddress: options.billingAddress || {
+                  billingAddress: {
                     country: 'IR',
                     state: 'RKH',
                     city: '',
@@ -279,15 +279,30 @@ function createHarness(options = {}) {
   };
 }
 
-for (const bundleRelPath of [
+const bundleRelPaths = [
   'assets/js/woocommerce-checkout-block-city.min.js',
   'assets/js/woocommerce-checkout-block-city.js',
-]) {
-  test(`${bundleRelPath} executes without ReferenceError and builds Iran city select`, () => {
-    const code = fs.readFileSync(path.join(pluginRoot, bundleRelPath), 'utf8');
-    const harness = createHarness({ readyState: 'complete' });
+];
 
-    vm.runInNewContext(code, harness.context);
+/**
+ * Executes a built checkout city bundle in a fresh harness.
+ *
+ * @param {string} bundleRelPath Bundle path relative to the plugin root.
+ * @param {object} options Harness options.
+ * @return {object} Harness state and helpers.
+ */
+function runBundle(bundleRelPath, options) {
+  const code = fs.readFileSync(path.join(pluginRoot, bundleRelPath), 'utf8');
+  const harness = createHarness(options);
+
+  vm.runInNewContext(code, harness.context);
+
+  return harness;
+}
+
+for (const bundleRelPath of bundleRelPaths) {
+  test(`${bundleRelPath} executes without ReferenceError and builds Iran city select`, () => {
+    const harness = runBundle(bundleRelPath, { readyState: 'complete' });
 
     const holder = harness.getElementById('wpp-billing-city-holder');
     const select = harness.getElementById('wpp-billing-city');
@@ -303,31 +318,26 @@ for (const bundleRelPath of [
     select.dispatchChange('گلبهار');
     assert.equal(harness.getSelectedCityUpdate()?.city, 'گلبهار');
   });
+
+  test(`${bundleRelPath} boots cleanly on DOMContentLoaded when readyState is loading`, () => {
+    const harness = runBundle(bundleRelPath, { readyState: 'loading' });
+
+    assert.equal(harness.getElementById('wpp-billing-city-holder'), null);
+
+    harness.fireDomReady();
+    const select = harness.getElementById('wpp-billing-city');
+    assert.ok(select);
+    assert.equal(select.disabled, false);
+  });
+
+  for (const [description, cityData] of [
+    ['city data is null', null],
+    ['city list is missing', {}],
+  ]) {
+    test(`${bundleRelPath} is a safe no-op when ${description}`, () => {
+      const harness = runBundle(bundleRelPath, { readyState: 'complete', cityData });
+
+      assert.equal(harness.getElementById('wpp-billing-city-holder'), null);
+    });
+  }
 }
-
-test('woocommerce-checkout-block-city.min.js boots cleanly on DOMContentLoaded when readyState is loading', () => {
-  const code = fs.readFileSync(
-    path.join(pluginRoot, 'assets/js/woocommerce-checkout-block-city.min.js'),
-    'utf8'
-  );
-  const harness = createHarness({ readyState: 'loading' });
-
-  vm.runInNewContext(code, harness.context);
-  assert.equal(harness.getElementById('wpp-billing-city-holder'), null);
-
-  harness.fireDomReady();
-  const select = harness.getElementById('wpp-billing-city');
-  assert.ok(select);
-  assert.equal(select.disabled, false);
-});
-
-test('woocommerce-checkout-block-city.min.js is a safe no-op when city data is absent', () => {
-  const code = fs.readFileSync(
-    path.join(pluginRoot, 'assets/js/woocommerce-checkout-block-city.min.js'),
-    'utf8'
-  );
-  const harness = createHarness({ readyState: 'complete', cityData: null });
-
-  vm.runInNewContext(code, harness.context);
-  assert.equal(harness.getElementById('wpp-billing-city-holder'), null);
-});

@@ -25,10 +25,10 @@ const bundleGroups = [
  * Rebuilds the committed site and admin bundles into a temporary directory,
  * leaving the committed files untouched.
  *
- * @param {string} outputDir Temporary directory that receives the output.
+ * @param {string} buildRoot Temporary directory that receives the output.
  * @return {Promise<void>}
  */
-function buildBundles(outputDir) {
+function buildBundles(buildRoot) {
   // Required lazily so a checkout without dev dependencies fails with webpack's
   // own error instead of a module-not-found at file load time.
   const webpack = require('webpack');
@@ -37,7 +37,7 @@ function buildBundles(outputDir) {
     .map((config) => ({
       ...config,
       watch: false,
-      output: { ...config.output, path: path.join(outputDir, config.name) },
+      output: { ...config.output, path: path.join(buildRoot, config.name) },
     }));
 
   return new Promise((resolve, reject) => {
@@ -74,15 +74,15 @@ function readBundle(file) {
  * Collects the files webpack emitted for one bundle group, keyed by the output
  * directory it wrote.
  *
- * @param {string} outputDir Build directory passed to buildBundles().
+ * @param {string} buildRoot Build directory passed to buildBundles().
  * @param {object} group Bundle group being inspected.
  * @return {string[][]} Pairs of [outputSubdirectory, fileName], sorted by name.
  */
-function emittedBundles(outputDir, group) {
+function emittedBundles(buildRoot, group) {
   const bundles = [];
 
   for (const name of group.configNames) {
-    const dir = path.join(outputDir, name);
+    const dir = path.join(buildRoot, name);
 
     for (const file of fs.readdirSync(dir).sort()) {
       bundles.push([dir, file]);
@@ -93,16 +93,16 @@ function emittedBundles(outputDir, group) {
 }
 
 test('committed JS bundles match fresh builds from their sources', async (t) => {
-  const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wppd-js-'));
+  const buildRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wppd-js-'));
 
-  t.after(() => fs.rmSync(outputDir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(buildRoot, { recursive: true, force: true }));
 
-  await buildBundles(outputDir);
+  await buildBundles(buildRoot);
 
   const problems = [];
 
   for (const group of bundleGroups) {
-    const bundles = emittedBundles(outputDir, group);
+    const bundles = emittedBundles(buildRoot, group);
 
     assert.ok(bundles.length > 0, `webpack produced no ${group.label} bundles`);
 
