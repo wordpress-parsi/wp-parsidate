@@ -16,8 +16,7 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
-use WPParsidate\Core\Names;
-use WPParsidate\Helper\{Assets, Number, Param, TextProtector, WordPress};
+use WPParsidate\Helper\{Assets, Date, Number, Param, TextProtector, WordPress};
 use WPParsidate\Settings\Settings;
 
 /**
@@ -85,72 +84,12 @@ class Brizy extends Addon {
   public string $currentTab = 'integration';
 
   /**
-   * Month name regex alternations and name lookup, built once per request
-   *
-   * Structure:
-   * - full:   `a|b|c` alternation of full English month names, regex-quoted
-   * - short:  same for the abbreviated names ("Jan", "Feb", ...)
-   * - months: Jalali month number (1-12) keyed by lowercase month name,
-   *           including the "sept" spelling
-   *
-   * @var array{full:string, short:string, months:array<string,int>}|null Null until first use
-   */
-  private static ?array $monthPatterns = null;
-
-  /**
    * Registers the plugin hooks
    *
    * @return void
    */
   public function initAction(): void {
     add_filter( 'brizy_content', [ $this, 'filterContent' ], 999, 4 );
-  }
-
-  /**
-   * Builds the English month name patterns used by the named-date conversion
-   *
-   * Names come from Names::getGregorianMonths(), which reads WordPress' own
-   * month names when the site locale provides them.
-   *
-   * @return array{full:string, short:string, months:array<string,int>}
-   */
-  private static function getMonthPatterns(): array {
-    if ( self::$monthPatterns !== null ) {
-      return self::$monthPatterns;
-    }
-
-    $alternations = [];
-    $months       = [];
-
-    foreach ( [ Names::getGregorianMonths( 'english' ), Names::getGregorianMonths( 'english', true ) ] as $names ) {
-      $alternation = [];
-
-      foreach ( $names as $number => $name ) {
-        if ( ! is_string( $name ) || $name === '' ) {
-          continue;
-        }
-
-        // Names can be replaced by a filter, so never trust them as literal regex
-        $alternation[] = preg_quote( $name, '~' );
-
-        $lower            = mb_strtolower( $name );
-        $months[ $lower ] = (int) $number;
-
-        // "Sep" is also commonly written "Sept"
-        if ( $lower === 'sep' ) {
-          $alternation[]  = preg_quote( $name, '~' ) . 't';
-          $months['sept'] = (int) $number;
-        }
-      }
-
-      $alternations[] = implode( '|', $alternation );
-    }
-
-    return self::$monthPatterns = [
-      'full'   => $alternations[0],
-      'short'  => $alternations[1],
-      'months' => $months,
-    ];
   }
 
   /**
@@ -220,7 +159,7 @@ class Brizy extends Addon {
 
     if ( $working !== null ) {
       if ( $convertDates ) {
-        $working = $this->convertDateStrings( $working );
+        $working = Date::convertGregorianDateStrings( $working );
       }
 
       if ( $convertDigits ) {
@@ -280,121 +219,6 @@ class Brizy extends Addon {
     }
 
     return ! WordPress::isFeed() && ! WordPress::isSitemap();
-  }
-
-  /**
-   * Converts Gregorian date strings in plain text to Jalali
-   *
-   * Supported shapes: Y-m-d / Y/m/d (with optional H:i / H:i:s time part),
-   * "15 September 2026", "September 15, 2026", "15 Sep 2026" and
-   * "Sep 15, 2026". Ordinal suffixes ("15th"), the "Sept" spelling and an
-   * optional dot after short month names are accepted. Each candidate is
-   * validated with checkdate() and a 1900-2100 year range before
-   * conversion, so non-date numbers pass through unchanged.
-   *
-   * @param string $text Visible text (tags already protected)
-   *
-   * @return string Text with supported date strings converted to Jalali.
-   */
-  private function convertDateStrings( string $text ): string {
-    // Digit style of converted dates follows the "Dates" toggle, like FixDates does
-    $lang     = Settings::get( 'conv_dates', false ) ? 'per' : 'eng';
-    $patterns = self::getMonthPatterns();
-
-
-    // Y-m-d or Y/m/d, with optional time part
-    $text = preg_replace_callback(
-              '~\b(\d{4})([-/])(\d{1,2})\2(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?\b~u',
-              function ( array $m ) use ( $lang ): string {
-                [ $year, $month, $day ] = [ (int) $m[1], (int) $m[3], (int) $m[4] ];
-
-                if ( $year < 1900 || $year > 2100 || ! checkdate( $month, $day, $year ) ) {
-                  return $m[0];
-                }
-
-                $format   = $m[2] === '/' ? 'Y/m/d' : 'Y-m-d';
-                $dateTime = sprintf( '%04d-%02d-%02d', $year, $month, $day );
-
-                // Optional time part, validated
-                $hour   = (int) ( $m[5] ?? - 1 );
-                $minute = (int) ( $m[6] ?? - 1 );
-                $second = (int) ( $m[7] ?? - 1 );
-
-                if ( $hour >= 0 && $hour <= 23 && $minute >= 0 && $minute <= 59 ) {
-                  if ( $second >= 0 && $second <= 59 ) {
-                    $format   .= ' H:i:s';
-                    $dateTime .= sprintf( ' %02d:%02d:%02d', $hour, $minute, $second );
-                  } else {
-                    $format   .= ' H:i';
-                    $dateTime .= sprintf( ' %02d:%02d', $hour, $minute );
-                  }
-                }
-
-                return parsidate( $format, $dateTime, $lang );
-              },
-              $text
-            ) ?? $text;
-
-    // "15 September 2026"
-    $text = $this->convertNamedDates( $text, $lang,
-      '~\b(\d{1,2})(?:st|nd|rd|th)?\s+(' . $patterns['full'] . ')\s+(\d{4})\b~iu',
-      'j F Y', [ 2, 1, 3 ], $patterns['months'] );
-
-    // "September 15, 2026" / "September 15th 2026"
-    $text = $this->convertNamedDates( $text, $lang,
-      '~\b(' . $patterns['full'] . ')\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})\b~iu',
-      'F j, Y', [ 1, 2, 3 ], $patterns['months'] );
-
-    // "15 Sep 2026" / "15 Sept. 2026"
-    $text = $this->convertNamedDates( $text, $lang,
-      '~\b(\d{1,2})\s+(' . $patterns['short'] . ')\.?\s+(\d{4})\b~iu',
-      'j M Y', [ 2, 1, 3 ], $patterns['months'] );
-
-    // "Sep 15, 2026" / "Sept. 15th 2026"
-    $text = $this->convertNamedDates( $text, $lang,
-      '~\b(' . $patterns['short'] . ')\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})\b~iu',
-      'M j, Y', [ 1, 2, 3 ], $patterns['months'] );
-
-    return $text;
-  }
-
-  /**
-   * Converts month-name based date strings to Jalali
-   *
-   * Shared worker for the four named-date shapes; also used for the two
-   * digit-style passes' validation semantics (checkdate + year range).
-   *
-   * @param string            $text    Visible text.
-   * @param string            $lang    parsidate() language flag: "per" for
-   *                                   Persian digits, "eng" for ASCII digits.
-   * @param string            $pattern Regex with three capture groups.
-   * @param string            $format  Output date format passed to parsidate().
-   * @param array<int,int>    $groups  Capture group indexes ordered
-   *                                   [month, day, year].
-   * @param array<string,int> $months  Jalali month number keyed by lowercase
-   *                                   English month name.
-   *
-   * @return string Text with the matched date strings converted; the input
-   *                is returned unchanged on regex failure.
-   */
-  private function convertNamedDates( string $text, string $lang, string $pattern, string $format, array $groups, array $months ): string {
-    $result = preg_replace_callback(
-      $pattern,
-      function ( array $m ) use ( $lang, $format, $groups, $months ): string {
-        $month = $months[ rtrim( mb_strtolower( $m[ $groups[0] ] ), '.' ) ] ?? 0;
-        $day   = (int) $m[ $groups[1] ];
-        $year  = (int) $m[ $groups[2] ];
-
-        if ( $month === 0 || $year < 1900 || $year > 2100 || ! checkdate( $month, $day, $year ) ) {
-          return $m[0];
-        }
-
-        return parsidate( $format, sprintf( '%04d-%02d-%02d', $year, $month, $day ), $lang );
-      },
-      $text
-    );
-
-    return $result ?? $text;
   }
 
   /**
