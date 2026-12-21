@@ -10,29 +10,33 @@ namespace WPParsidate\App\Core;
 use DateTimeZone;
 use WPParsidate\App\Tools\HookDeactivator;
 use WPParsidate\Core\Names;
-use WPParsidate\Helper\{Date, Number, WordPress};
+use WPParsidate\Helper\{Date, Multilingual, Number, WordPress};
 use WPParsidate\Settings\Settings;
 
 class FixDates {
   public function __construct() {
-    // @TODO: locale non-farsi is a problem
-    if ( get_locale() === 'fa_IR' && Settings::get( 'persian_date' ) ) {
-      add_filter( 'the_time', [ $this, 'fixPostTime' ], 10, 2 );
-      add_filter( 'get_the_time', [ $this, 'fixPostTime' ], 10, 3 );
-
-      add_filter( 'get_the_date', [ $this, 'fixPostDate' ], 100, 3 );
-
-      add_filter( 'get_the_modified_date', [ $this, 'fixModifiedDate' ], 10, 3 );
-
-      add_filter( 'get_comment_time', [ $this, 'fixCommentTime' ], 10, 2 );
-      add_filter( 'get_comment_date', [ $this, 'fixCommentDate' ], 10, 3 );
-      add_filter( 'media_view_settings', [ $this, 'fixMediaViewSettings' ], 10, 2 );
-
-      add_filter( 'date_i18n', [ $this, 'fixDateI18n' ], 10, 4 );
-      add_filter( 'wp_date', [ $this, 'fixWpDate' ], 10, 4 );
-
-      add_filter( 'wp_parsidate_hook_deactivator_raw_list', [ $this, 'addDateHooksToDeactivator' ] );
+    // Jalali output follows the Shamsi date setting in any locale. Non-Persian
+    // multilingual languages are skipped per callback, and multilingual_support
+    // stops non-Persian requests at bootstrap.
+    if ( ! Settings::get( 'persian_date', false ) ) {
+      return;
     }
+
+    add_filter( 'the_time', [ $this, 'fixPostTime' ], 10, 2 );
+    add_filter( 'get_the_time', [ $this, 'fixPostTime' ], 10, 3 );
+
+    add_filter( 'get_the_date', [ $this, 'fixPostDate' ], 100, 3 );
+
+    add_filter( 'get_the_modified_date', [ $this, 'fixModifiedDate' ], 10, 3 );
+
+    add_filter( 'get_comment_time', [ $this, 'fixCommentTime' ], 10, 2 );
+    add_filter( 'get_comment_date', [ $this, 'fixCommentDate' ], 10, 3 );
+    add_filter( 'media_view_settings', [ $this, 'fixMediaViewSettings' ], 10, 2 );
+
+    add_filter( 'date_i18n', [ $this, 'fixDateI18n' ], 10, 4 );
+    add_filter( 'wp_date', [ $this, 'fixWpDate' ], 10, 4 );
+
+    add_filter( 'wp_parsidate_hook_deactivator_raw_list', [ $this, 'addDateHooksToDeactivator' ] );
   }
 
   public function addDateHooksToDeactivator( $rawList ): string {
@@ -53,7 +57,7 @@ class FixDates {
   public function fixWpDate( $date, $format, $timestamp, $timezone ): string {
     if (
       WordPress::isSitemap() ||
-      ( function_exists( 'pll_current_language' ) && ( pll_current_language() !== false && pll_current_language() !== "fa" ) ) ||
+      Multilingual::isNonPersian() ||
       HookDeactivator::checkDisable()
     ) {
       return $date;
@@ -110,10 +114,7 @@ class FixDates {
    * @return string Formatted time
    */
   public function fixDateI18n( $date, $format, $timestamp, $gmt ): string {
-    if (
-      ( function_exists( 'pll_current_language' ) && ( pll_current_language() !== false && pll_current_language() !== "fa" ) ) ||
-      HookDeactivator::checkDisable()
-    ) {
+    if ( Multilingual::isNonPersian() || HookDeactivator::checkDisable() ) {
       return $date;
     }
 
@@ -271,7 +272,7 @@ class FixDates {
     if ( ! $post ) {
       return (string) $time;
     }
-    if ( function_exists( 'pll_current_language' ) && pll_current_language() !== "fa" ) {
+    if ( Multilingual::isNonPersian() ) {
       return (string) $time;
     }
     if ( empty( $format ) ) {
