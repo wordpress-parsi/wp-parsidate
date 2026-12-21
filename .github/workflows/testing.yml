@@ -73,8 +73,8 @@ jobs:
           # node --test needs 21+ to expand the tests/js/*.test.js glob itself.
           node-version: '22'
 
-      # The js-admin build-freshness test needs webpack and ts-loader to rebuild
-      # assets/js-admin from assets/js-admin-src.
+      # The JS build-freshness test needs webpack and ts-loader to rebuild
+      # assets/js and assets/js-admin from their source directories.
       - name: Install JavaScript dependencies
         run: npm ci
 
