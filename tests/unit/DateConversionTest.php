@@ -4,6 +4,7 @@ namespace WPParsidate\Tests\Unit;
 
 use WP_UnitTestCase;
 use WPParsidate\Core\WPP_ParsiDate;
+use WPParsidate\Helper\Date;
 
 /**
  * Tests for Gregorian <-> Jalali (Shamsi) date conversion.
@@ -166,6 +167,23 @@ class DateConversionTest extends WP_UnitTestCase {
 
   public function test_gregdate_keeps_time_components(): void {
     $this->assertSame( '2024-03-20 15:04:05', gregdate( 'Y-m-d H:i:s', '1403-01-01 15:04:05' ) );
+  }
+
+  public function test_convert_gregorian_date_strings_converts_a_wrapped_named_date(): void {
+    $this->assertSame(
+      'Order: ' . parsidate( 'F j, Y', '2026-12-21', 'eng' ),
+      Date::convertGregorianDateStrings( "Order: December\n21, 2026" )
+    );
+
+    $this->assertSame(
+      parsidate( 'j F Y', '2026-12-21', 'eng' ),
+      Date::convertGregorianDateStrings( "21\r\nDecember 2026" )
+    );
+  }
+
+  public function test_convert_gregorian_date_strings_does_not_join_across_a_blank_line(): void {
+    $this->assertSame( "21\n\nDecember 2026", Date::convertGregorianDateStrings( "21\n\nDecember 2026" ) );
+    $this->assertSame( "December\n\n21, 2026", Date::convertGregorianDateStrings( "December\n\n21, 2026" ) );
   }
 
   public function test_parsidate_prints_escaped_characters_as_they_are(): void {

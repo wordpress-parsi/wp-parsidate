@@ -199,7 +199,9 @@ class Date {
    *
    * Supported shapes: Y-m-d / Y/m/d (with optional H:i / H:i:s time part),
    * "15 September 2026", "September 15, 2026", "15 Sep 2026", "Sep 15, 2026"
-   * and the same named shapes using the given Gregorian month name sets.
+   * and the same named shapes using the given Gregorian month name sets. Named
+   * dates may wrap onto one new line between their parts, as WooCommerce does
+   * when it word-wraps plain-text emails.
    * Each candidate is validated with checkdate() and a 1900-2100 year range
    * before conversion, so non-date numbers pass through unchanged.
    *
@@ -261,11 +263,14 @@ class Date {
       return $text;
     }
 
+    // Horizontal space, or one line wrap (never a blank line, which separates paragraphs).
+    $gap = '(?:[ \t\x{00A0}]+|[ \t\x{00A0}]*\R[ \t\x{00A0}]*)';
+
     // "15 September 2026"
     $text = self::convertNamedDates(
       $text,
       $lang,
-      '~(?<![\p{L}\p{N}])(\d{1,2})(?:st|nd|rd|th)?[ \t\x{00A0}]+(' . $patterns['pattern'] . ')\.?[ \t\x{00A0}]+(\d{4})(?![\p{L}\p{N}])~iu',
+      '~(?<![\p{L}\p{N}])(\d{1,2})(?:st|nd|rd|th)?' . $gap . '(' . $patterns['pattern'] . ')\.?' . $gap . '(\d{4})(?![\p{L}\p{N}])~iu',
       'j F Y',
       [ 2, 1, 3 ],
       $patterns['months']
@@ -275,7 +280,7 @@ class Date {
     $text = self::convertNamedDates(
       $text,
       $lang,
-      '~(?<![\p{L}\p{N}])(' . $patterns['pattern'] . ')\.?[ \t\x{00A0}]+(\d{1,2})(?:st|nd|rd|th)?(?:[ \t\x{00A0}]*,[ \t\x{00A0}]*|[ \t\x{00A0}]+)(\d{4})(?![\p{L}\p{N}])~iu',
+      '~(?<![\p{L}\p{N}])(' . $patterns['pattern'] . ')\.?' . $gap . '(\d{1,2})(?:st|nd|rd|th)?(?:[ \t\x{00A0}]*,[ \t\x{00A0}]*|' . $gap . ')(\d{4})(?![\p{L}\p{N}])~iu',
       'F j, Y',
       [ 1, 2, 3 ],
       $patterns['months']
