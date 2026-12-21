@@ -8,7 +8,7 @@ ParsiDate integration for WooCommerce. This addon is registered in `inc/App/Inte
 
 - **Group:** E-commerce
 - **Addon ID:** `woocommerce`
-- **Detection:** Requires `woocommerce/woocommerce.php`, class `WooCommerce`, and commonly `is_woocommerce()` / `fa_IR` checks.
+- **Detection:** Requires `woocommerce/woocommerce.php` and class `WooCommerce`. Integration hooks run in any WordPress locale when no Polylang/WPML language is set. The language-gated hooks are skipped only when Polylang or WPML reports a non-Persian language.
 - **Activation mode:** Auto-enabled when required plugin is detected.
 
 ## Settings
@@ -23,11 +23,12 @@ ParsiDate integration for WooCommerce. This addon is registered in `inc/App/Inte
 
 - Implementation: `inc/App/Integration/WooCommerce.php`
 - Assets: `assets/js/woocommerce-checkout-block-city{,.min}.js`, `assets/js/city-select.js`, `assets/js-admin/woocommerce{,.min}.js`, `assets/css-admin/woocommerce{,.min}.css`, `assets/js-admin/woocommerce-analytics{,.min}.js`, `assets/js-admin/wc-pg-blocks/wpp-wc-*-pg{,.min}.js`.
-- Tests: `tests/unit/WooCommerceEmailDateTest.php`.
+- Tests: `tests/unit/WooCommerceEmailDateTest.php`, `tests/unit/IntegrationLanguageGateTest.php`.
 - Documentation: This document.
 
 ## Notes
 
+- The language gate uses `Multilingual::isNonPersian()`. A site without Polylang or WPML has no multilingual language set, so the integration runs in any WordPress locale (for example `en_US`). It is skipped only when Polylang or WPML reports a non-Persian language.
 - `fix_email_content_dates` converts Gregorian dates in visible email text to Shamsi for both HTML and plain-text emails (`woocommerce_mail_content`, priority 9, before the number conversion at priority 10). It recognizes English month names plus the configured `months_name_type` set, and digits follow `conv_dates`. Markup, `script`/`style` blocks and plain-text URLs (`http://`, `https://`, `www.`) are protected. A named date may wrap onto one new line between its parts, so dates wrapped by WooCommerce's 70-character plain-text wrapping still convert. Dates are skipped when both `persian_date` and `dual_date` are enabled because they already show both calendars.
 - Declares HPOS/product caching compatibility.
 - Gateway code lives under `inc/App/Integration/WooCommerce/`.

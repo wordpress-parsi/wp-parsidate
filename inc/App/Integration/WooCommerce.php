@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
 use WPParsidate\App\Integration\WooCommerce\{OrderDateRepair, WcGateways, WooCommerceCitySelect};
-use WPParsidate\Helper\{Assets, Date, Debug, Number, NumberConverter, Param, Templates, TextProtector};
+use WPParsidate\Helper\{Assets, Date, Debug, Multilingual, Number, NumberConverter, Param, Templates, TextProtector};
 use WPParsidate\Admin\AdminPages;
 use WPParsidate\Core\{Names, WPP_ParsiDate};
 use WPParsidate\Settings\Settings;
@@ -63,7 +63,9 @@ class WooCommerce extends Addon {
       new OrderDateRepair();
     }
 
-    if ( get_locale() === 'fa_IR' ) {
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip the gated hooks only when Polylang or WPML reports a non-Persian language.
+    if ( ! Multilingual::isNonPersian() ) {
       if ( $this->getSetting( 'fix_prices', false ) ) {
         add_filter( 'wc_price', [ $this, 'fixNumbersToPersian' ], 100 );
         add_filter( 'woocommerce_get_price_html', [ $this, 'fixNumbersToPersian' ], 100 );

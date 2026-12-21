@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use Jet_Engine_Render_Dynamic_Field;
 use WPParsidate\Addons\Addon;
-use WPParsidate\Helper\{Assets, Date};
+use WPParsidate\Helper\{Assets, Date, Multilingual};
 use WPParsidate\Settings\Settings;
 
 /**
@@ -49,7 +49,10 @@ class JetEngine extends Addon {
     add_filter( 'jet-engine/listing/data/get-user-meta', [ $this, 'convertTableBuilderDateMeta' ], 10, 3 );
     add_filter( 'jet-engine/listing/data/get-comment-meta', [ $this, 'convertTableBuilderDateMeta' ], 10, 3 );
 
-    if ( Settings::get( 'persian_date', false ) && get_locale() === 'fa_IR' ) {
+    // Admin behavior needs persian_date. It runs in any WordPress locale when
+    // no Polylang/WPML language is set, and is skipped only when Polylang or
+    // WPML reports a non-Persian language.
+    if ( Settings::get( 'persian_date', false ) && ! Multilingual::isNonPersian() ) {
       // Jalali datepicker for JetEngine meta box date fields + Shamsi conversion
       // in the admin edit screens (display and save).
       if ( $this->getSetting( 'datepicker', true ) ) {

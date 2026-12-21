@@ -8,7 +8,10 @@ use WPParsidate\Settings\Settings;
  * Multilingual plugin helper
  *
  * Detects Polylang and WPML and reads the current language so integrations do
- * not repeat the same plugin checks.
+ * not repeat the same plugin checks. A site without Polylang or WPML has no
+ * multilingual language, so `isNonPersian()` returns false and callers run in
+ * any WordPress locale. Callers are skipped only when Polylang or WPML reports
+ * a non-Persian language.
  */
 class Multilingual {
   /**
@@ -39,9 +42,12 @@ class Multilingual {
   }
 
   /**
-   * Gets the current language code
+   * Gets the current language code from Polylang or WPML
    *
-   * @return string|false Language code (e.g. "fa", "fa_IR", "en"), or false when unknown
+   * This does not read the WordPress locale. Returns false when no multilingual
+   * plugin is active or the active plugin does not report a language.
+   *
+   * @return string|false Language code (e.g. "fa", "fa_IR", "en"), or false when no multilingual language is set
    */
   public static function getCurrentLanguage() {
     if ( function_exists( 'pll_current_language' ) ) {
@@ -93,9 +99,14 @@ class Multilingual {
   }
 
   /**
-   * Checks whether the current language is known and is not Persian
+   * Checks whether Polylang or WPML reports a current language that is not Persian
    *
-   * @return bool False when no multilingual language is set
+   * Accepts `fa`, `fa_IR` and `fa_AF` as Persian. Returns false when no
+   * multilingual plugin is active or no language is set. Callers that skip on
+   * this value therefore run in any WordPress locale unless Polylang or WPML
+   * reports a non-Persian language.
+   *
+   * @return bool False when no multilingual language is set or it is Persian
    */
   public static function isNonPersian(): bool {
     $language = self::getCurrentLanguage();
@@ -106,12 +117,14 @@ class Multilingual {
   /**
    * Checks whether plugin bootstrap must stop for the current multilingual language
    *
-   * With multilingual_support enabled, ParsiDate only loads on Persian pages.
-   * A known language only comes from an active multilingual plugin, so no
-   * separate isActive() check is needed.
+   * With multilingual_support enabled, ParsiDate stops only when Polylang or
+   * WPML reports a non-Persian language. It loads in any WordPress locale when
+   * no Polylang/WPML language is set (including sites without those plugins)
+   * and on Persian pages. A known language only comes from an active
+   * multilingual plugin, so no separate isActive() check is needed.
    *
-   * @return bool True when multilingual_support is enabled and the current
-   *              multilingual language is set and not Persian
+   * @return bool True when multilingual_support is enabled and Polylang or WPML
+   *              reports a non-Persian language
    */
   public static function shouldSkipBootstrap(): bool {
     return Settings::get( 'multilingual_support', false ) && self::isNonPersian();

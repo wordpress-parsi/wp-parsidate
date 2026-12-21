@@ -23,12 +23,12 @@ ParsiDate integration for JetEngine. This addon is registered in `inc/App/Integr
 
 - Implementation: `inc/App/Integration/JetEngine.php`
 - Assets: `assets/js-admin/jet-engine{,.min}.js`, source `assets/js-admin-src/jet-engine.js`, shared datepicker.
-- Tests: No dedicated tests.
+- Tests: `tests/unit/IntegrationLanguageGateTest.php`.
 - Documentation: This document.
 
 ## Notes
 
-- Admin behavior requires `persian_date` and `fa_IR`.
+- Admin behavior requires `persian_date`. It runs in any WordPress locale when no Polylang/WPML language is set, and is skipped only when Polylang or WPML reports a non-Persian language.
 
 ## See also
 
