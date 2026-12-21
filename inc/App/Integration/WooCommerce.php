@@ -169,9 +169,10 @@ class WooCommerce extends Addon {
    * Converts Gregorian dates in WooCommerce email content to Shamsi dates
    *
    * Only visible text is converted: tags, attributes and script/style blocks are
-   * protected by TextProtector first, and URLs in plain text are skipped so their
-   * path segments are never rewritten. When Shamsi dates and dual dates are both
-   * enabled, dates are already shown in both calendars and are left untouched.
+   * protected by TextProtector first, and URLs in plain text (http/https and www.)
+   * are skipped so their path segments are never rewritten. When Shamsi dates and
+   * dual dates are both enabled, dates are already shown in both calendars and are
+   * left untouched.
    *
    * @param mixed $message Email content
    *
@@ -197,7 +198,7 @@ class WooCommerce extends Addon {
 
     // Keep URLs in plain text untouched: their path may look like a date.
     $working = preg_replace_callback(
-                 '~https?://[^\s<>"\']+~i',
+                 '~(?<![\p{L}\p{N}])(?:https?://|www\.)[^\s<>"\']+~iu',
                  static function ( array $matches ) use ( &$protected ): string {
                    return TextProtector::protectFragment( $matches[0], $protected );
                  },

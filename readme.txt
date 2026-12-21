@@ -84,6 +84,7 @@ If you use a Parsi Date bank gateway (Parsian, Pasargad, Mellat, Melli), install
 == Changelog ==
 
 = 6.6.3 =
+* Add: WooCommerce option to convert Gregorian dates in email content (HTML and plain text) to Shamsi
 * Fix: Machine-readable dates (ISO 8601, RFC, Unix timestamp) were converted to Jalali, so the post date block's `<time datetime>` was 3.5 hours off and Rank Math's `article:published_time` was invalid. These formats now stay Gregorian and keep the site timezone [#365](https://github.com/wordpress-parsi/wp-parsidate/issues/365)
 * Fix: The minified WooCommerce block-checkout city script threw `ReferenceError: WpPdWcCitySelector is not defined` in production, so the city dropdown did not load. The source now avoids Terser's `if_return` hoisting issue [#366](https://github.com/wordpress-parsi/wp-parsidate/pull/366)
 

@@ -28,7 +28,7 @@ ParsiDate integration for WooCommerce. This addon is registered in `inc/App/Inte
 
 ## Notes
 
-- `fix_email_content_dates` converts Gregorian dates in visible email text to Shamsi using English month names and the configured `months_name_type` month names, respecting `conv_dates` for digits. Markup and plain-text URLs are protected; dates are skipped when both `persian_date` and `dual_date` are enabled because they already show both calendars.
+- `fix_email_content_dates` converts Gregorian dates in visible email text to Shamsi for both HTML and plain-text emails (`woocommerce_mail_content`, priority 9, before the number conversion at priority 10). It recognizes English month names plus the configured `months_name_type` set, and digits follow `conv_dates`. Markup, `script`/`style` blocks and plain-text URLs (`http://`, `https://`, `www.`) are protected. A named date may wrap onto one new line between its parts, so dates wrapped by WooCommerce's 70-character plain-text wrapping still convert. Dates are skipped when both `persian_date` and `dual_date` are enabled because they already show both calendars.
 - Declares HPOS/product caching compatibility.
 - Gateway code lives under `inc/App/Integration/WooCommerce/`.
 
