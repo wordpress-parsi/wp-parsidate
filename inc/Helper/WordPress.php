@@ -284,6 +284,6 @@ class WordPress {
    * @return bool True, if Multilingual plugins is active.
    */
   public static function isMultilingualActive(): bool {
-    return self::isPluginActivated( 'polylang/polylang.php' ) || self::isPluginActivated( 'sitepress-multilingual-cms/sitepress.php' );
+    return Multilingual::isActive();
   }
 }

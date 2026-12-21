@@ -62,7 +62,7 @@ use WPParsidate\Admin\Admin;
 use WPParsidate\App\App;
 use WPParsidate\Block\Blocks;
 use WPParsidate\Core\Core;
-use WPParsidate\Helper\WordPress;
+use WPParsidate\Helper\Multilingual;
 use WPParsidate\Plugin\{Install, Plugin, WpNotice};
 use WPParsidate\Settings\Settings;
 use WPParsidate\Widget\Widget;
@@ -159,13 +159,8 @@ final class WP_Parsidate {
     new Admin();
     new Addons();
 
-    if ( WordPress::isMultilingualActive() && Settings::get( 'multilingual_support', false ) ) {
-      if (
-        ( defined( 'ICL_LANGUAGE_CODE' ) && 'fa_IR' !== ICL_LANGUAGE_CODE ) ||
-        ( function_exists( 'pll_current_language' ) && ( pll_current_language() !== false && pll_current_language() !== "fa" ) )
-      ) {
-        return;
-      }
+    if ( Multilingual::shouldSkipBootstrap() ) {
+      return;
     }
 
     new WpNotice();

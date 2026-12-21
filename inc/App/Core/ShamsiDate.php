@@ -2,7 +2,7 @@
 
 namespace WPParsidate\App\Core;
 
-use WPParsidate\Helper\WordPress;
+use WPParsidate\Helper\Multilingual;
 use WPParsidate\Settings\Settings;
 
 class ShamsiDate {
@@ -111,7 +111,7 @@ class ShamsiDate {
       )
     );
 
-    if ( WordPress::isMultilingualActive() ) {
+    if ( Multilingual::isActive() ) {
       $settings = array_merge( $settings, array(
         'sep_multilingual'        => array(
           'type' => 'hr',
