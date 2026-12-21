@@ -209,7 +209,7 @@ class Date {
    * @param string[] $monthTypes Gregorian month name sets to recognize
    *
    * @return string Text with supported date strings converted to Jalali
-   * @since 6.7
+   * @since 6.6.3
    */
   public static function convertGregorianDateStrings( string $text, array $monthTypes = [ 'english' ] ): string {
     // Digit style of converted dates follows the "Dates" toggle, like FixDates does.

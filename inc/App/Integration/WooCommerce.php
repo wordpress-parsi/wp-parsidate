@@ -177,7 +177,7 @@ class WooCommerce extends Addon {
    * @param mixed $message Email content
    *
    * @return string
-   * @since 6.7
+   * @since 6.6.3
    */
   public function convertEmailContentDates( $message ): string {
     if ( ! is_string( $message ) || $message === '' ) {
