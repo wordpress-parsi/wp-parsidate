@@ -5,6 +5,7 @@ namespace WPParsidate\Tests\Unit;
 use ReflectionClass;
 use WP_UnitTestCase;
 use WPParsidate\App\Integration\JetEngine;
+use WPParsidate\App\Integration\ParsigateDemo;
 use WPParsidate\App\Integration\WooCommerce as WooCommerceAddon;
 
 /**
@@ -219,6 +220,46 @@ class IntegrationLanguageGateTest extends WP_UnitTestCase {
       $this->assertNotFalse( has_filter( 'jet-engine/listings/dynamic-field/custom-value', array( $addon, 'convertDateMeta' ) ) );
     } finally {
       $this->restoreHooks( $saved );
+    }
+  }
+
+  /**
+   * @return array<string, array{string, string|false, bool}>
+   */
+  public function parsigate_notice_cases(): array {
+    return array(
+      'no language, fa_IR locale'    => array( 'fa_IR', false, true ),
+      'no language, en_US locale'    => array( 'en_US', false, false ),
+      'Polylang fa, en_US locale'    => array( 'en_US', 'fa', true ),
+      'Polylang en, fa_IR locale'    => array( 'fa_IR', 'en', false ),
+      'Polylang unset, fa_IR locale' => array( 'fa_IR', false, true ),
+    );
+  }
+
+  /**
+   * @dataProvider parsigate_notice_cases
+   *
+   * @param string|false $language
+   */
+  public function test_parsigate_notice_shows_only_for_persian_language_or_fa_IR_locale_fallback( string $locale, $language, bool $expected ): void {
+    $activePlugins = (array) get_option( 'active_plugins', array() );
+    update_option( 'active_plugins', array_values( array_unique( array_merge( $activePlugins, array( 'woocommerce/woocommerce.php' ) ) ) ) );
+
+    $this->applyLocale( $locale );
+    $GLOBALS['wppd_test_pll_language'] = $language;
+
+    try {
+      $addon   = ( new ReflectionClass( ParsigateDemo::class ) )->newInstanceWithoutConstructor();
+      $notices = $addon->adminNotice( array() );
+      $ids     = array_column( $notices, 'id' );
+
+      if ( $expected ) {
+        $this->assertContains( 'parsigate_demo_install', $ids );
+      } else {
+        $this->assertNotContains( 'parsigate_demo_install', $ids );
+      }
+    } finally {
+      update_option( 'active_plugins', $activePlugins );
     }
   }
 
