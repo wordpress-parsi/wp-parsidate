@@ -4,6 +4,10 @@
 
 This integration provides comprehensive Jalali (Shamsi) date support for both **Dokan Lite** and **Dokan Pro** plugins while maintaining complete database compatibility. All dates are displayed in Shamsi/Jalali format for Persian users, but stored in Gregorian format in the database.
 
+## Multilingual behavior
+
+All Dokan hooks and callbacks use the shared `Multilingual::isNonPersian()` guard. A site without Polylang or WPML has no multilingual language set, so the integration runs in any WordPress locale (for example `en_US`). It is skipped only when Polylang or WPML reports a non-Persian language. Because Polylang can resolve the language after `init`, every registered callback also checks the language at call time. Tests: `tests/unit/IntegrationLanguageGateTest.php` (Dokan gate and delayed-language cases).
+
 ## Architecture
 
 ### Three-Layer Approach

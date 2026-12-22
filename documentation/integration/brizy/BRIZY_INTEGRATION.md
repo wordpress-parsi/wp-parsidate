@@ -23,12 +23,13 @@ ParsiDate integration for Brizy Page Builder. This addon is registered in `inc/A
 
 - Implementation: `inc/App/Integration/Brizy.php`
 - Assets: `assets/css-admin/vazir-font{,.min}.css` plus inline `wp-parsidate_brizy_editor` CSS.
-- Tests: No dedicated tests.
+- Tests: `tests/unit/IntegrationLanguageGateTest.php` (multilingual gate and delayed-language cases).
 - Documentation: This document.
 
 ## Notes
 
 - Frontend conversion runs at priority 999.
+- Hooks and callbacks use `Multilingual::isNonPersian()`: they run in any WordPress locale when no Polylang/WPML language is set, and skip only for a non-Persian language.
 
 ## See also
 

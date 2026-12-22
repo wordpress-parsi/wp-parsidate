@@ -27,6 +27,10 @@ When a user selects a Jalali date, the adapter converts it back to Gregorian and
 
 Several modern Bookly and AI surfaces are Svelte-rendered. Svelte keeps references to its own text nodes, so replacing `textContent` detaches those nodes and later updates disappear. The adapters therefore mutate existing text nodes in place (`node.nodeValue` / `setTextContent`) wherever Svelte output is involved.
 
+### Multilingual behavior
+
+Bookly frontend (`wpFooterAction`) and admin (`adminEnqueueScriptsAction`, `adminFooterAction`) actions use the shared `Multilingual::isNonPersian()` guard. A site without Polylang or WPML has no multilingual language set, so the integration runs in any WordPress locale (for example `en_US`). It is skipped only when Polylang or WPML reports a non-Persian language. Because Polylang can resolve the language after init, every action also checks the language at call time. Tests: `tests/unit/IntegrationLanguageGateTest.php` (Bookly guard and delayed-language cases).
+
 ### PHP Date Filters
 
 Some Bookly output already uses WordPress `date_i18n()` / Bookly `DateTime::formatDate()`. WP-Parsidate's global `FixDates` filter converts those values when Persian date settings are enabled, so not every localized date needs a Bookly-specific adapter.

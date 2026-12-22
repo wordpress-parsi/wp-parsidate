@@ -29,6 +29,7 @@ ParsiDate integration for Pods date and datetime fields. This addon is registere
 ## Notes
 
 - Stored values remain Gregorian.
+- Hooks and callbacks use `Multilingual::isNonPersian()`: they run in any WordPress locale when no Polylang/WPML language is set, and skip only for a non-Persian language. Covered by `tests/unit/IntegrationLanguageGateTest.php`.
 
 ## See also
 

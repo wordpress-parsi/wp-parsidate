@@ -23,12 +23,13 @@ No settings.
 
 - Implementation: `inc/App/Integration/Booked.php`
 - Assets: None.
-- Tests: No dedicated tests.
+- Tests: `tests/unit/IntegrationLanguageGateTest.php` (multilingual gate and delayed-language cases).
 - Documentation: This document.
 
 ## Notes
 
 - Premium plugin; compatibility/suppression only.
+- Hooks and callbacks use `Multilingual::isNonPersian()`: they run in any WordPress locale when no Polylang/WPML language is set, and skip only for a non-Persian language.
 
 ## See also
 

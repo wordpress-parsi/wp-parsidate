@@ -79,6 +79,10 @@ The functional groups below follow the comments in `inc/App/Integration/Integrat
 | [Bookly](bookly/BOOKLY_INTEGRATION.md) | `bookly` | per-surface toggles (`Frontend` / `Admin`) | Jalali selection and presentation across Bookly Free, Pro, admin, AI assistant, and Appearance preview. See [Bookly guide](bookly/BOOKLY_INTEGRATION.md). |
 | [Booked](booked/BOOKED_INTEGRATION.md) | `booked` | — | Suppresses global date conversion in Booked calendar, AJAX appointment, reminder, availability, and appointment-list functions. |
 
+## Multilingual behavior
+
+All integration hooks use the shared `Multilingual::isNonPersian()` guard. A site without Polylang or WPML has no multilingual language set, so integrations run in any WordPress locale (for example `en_US`). An integration is skipped only when Polylang or WPML reports a non-Persian language. Because Polylang can resolve the language after `init`, every registered callback also checks the language at call time. Tests: `tests/unit/IntegrationLanguageGateTest.php`.
+
 ## Implementation patterns
 
 ### Active conversion integrations
