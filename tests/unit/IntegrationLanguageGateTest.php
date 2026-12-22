@@ -4,9 +4,26 @@ namespace WPParsidate\Tests\Unit;
 
 use ReflectionClass;
 use WP_UnitTestCase;
+use WPParsidate\App\Integration\ACF as AcfAddon;
+use WPParsidate\App\Integration\Booked as BookedAddon;
+use WPParsidate\App\Integration\Bookly as BooklyAddon;
+use WPParsidate\App\Integration\Brizy as BrizyAddon;
+use WPParsidate\App\Integration\BulkyBulkEditProductsWooCommerce;
+use WPParsidate\App\Integration\Directories as DirectoriesAddon;
+use WPParsidate\App\Integration\Dokan as DokanAddon;
+use WPParsidate\App\Integration\EDD as EddAddon;
+use WPParsidate\App\Integration\Elementor as ElementorAddon;
+use WPParsidate\App\Integration\Formello;
 use WPParsidate\App\Integration\JetEngine;
+use WPParsidate\App\Integration\LimitLoginAttempts;
+use WPParsidate\App\Integration\MonsterInsights;
 use WPParsidate\App\Integration\ParsigateDemo;
+use WPParsidate\App\Integration\Pods as PodsAddon;
+use WPParsidate\App\Integration\RankMath as RankMathAddon;
+use WPParsidate\App\Integration\SchemaPro;
+use WPParsidate\App\Integration\UltimateMember;
 use WPParsidate\App\Integration\WooCommerce as WooCommerceAddon;
+use WPParsidate\Helper\Number;
 
 /**
  * Tests that integration init gates follow the Multilingual language condition
@@ -57,6 +74,21 @@ class IntegrationLanguageGateTest extends WP_UnitTestCase {
   );
 
   /**
+   * Hooks touched by Dokan::initAction() with the test settings.
+   *
+   * @var string[]
+   */
+  private const DOKAN_HOOKS = array(
+    'wp_enqueue_scripts',
+    'admin_enqueue_scripts',
+    'init',
+    'dokan_pre_product_listing_args',
+    'months_dropdown_results',
+    'dokan_withdraw_amount',
+    'dokan_withdraw_method_field_value',
+  );
+
+  /**
    * @var array<int, array{string, callable}>
    */
   private array $filters = array();
@@ -65,6 +97,7 @@ class IntegrationLanguageGateTest extends WP_UnitTestCase {
     parent::set_up();
 
     require_once dirname( __DIR__ ) . '/stubs/polylang.php';
+    require_once dirname( __DIR__ ) . '/stubs/pods.php';
     require_once dirname( __DIR__ ) . '/stubs/woocommerce.php';
 
     $GLOBALS['wppd_test_pll_language'] = false;
@@ -389,6 +422,712 @@ class IntegrationLanguageGateTest extends WP_UnitTestCase {
       $this->assertSame( strtotime( gregdate( 'Y-m-d', '1405-09-30' ) ), apply_filters( 'cx_post_meta/strtotime', $fallback, '1405-09-30' ) );
       $this->assertSame( $expected, apply_filters( 'cx_post_meta/pre_get_meta', false, $post, 'wppd_test_date', $timestamp, $field ) );
       $this->assertSame( $expected, apply_filters( 'jet-engine/options-pages/date', $formatted, $timestamp, 'Y-m-d' ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  /**
+   * @dataProvider allowed_languages
+   *
+   * @param string|false $language
+   */
+  public function test_dokan_gate_runs_in_english_locale_for_persian_or_unset_language( $language ): void {
+    if ( ! defined( 'DOKAN_PLUGIN_VERSION' ) ) {
+      define( 'DOKAN_PLUGIN_VERSION', '3.8.0' );
+    }
+
+    $this->applyLocale( 'en_US' );
+    $this->applySetting( 'fix_withdraw_numbers', true );
+    $GLOBALS['wppd_test_pll_language'] = $language;
+
+    $saved = $this->captureHooks( self::DOKAN_HOOKS );
+
+    try {
+      $addon = ( new ReflectionClass( DokanAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertNotFalse( has_filter( 'dokan_pre_product_listing_args', array( $addon, 'convertJalaliMonthFilter' ) ) );
+      $this->assertNotFalse( has_filter( 'dokan_withdraw_amount', array( $addon, 'fixWithdrawAmountDisplay' ) ) );
+      $this->assertNotFalse( has_action( 'init', array( $addon, 'convertPostedDatesToGregorian' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_dokan_gate_is_skipped_for_non_persian_language(): void {
+    if ( ! defined( 'DOKAN_PLUGIN_VERSION' ) ) {
+      define( 'DOKAN_PLUGIN_VERSION', '3.8.0' );
+    }
+
+    $this->applyLocale( 'fa_IR' );
+    $this->applySetting( 'fix_withdraw_numbers', true );
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+
+    $saved = $this->captureHooks( self::DOKAN_HOOKS );
+
+    try {
+      $addon = ( new ReflectionClass( DokanAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertFalse( has_filter( 'dokan_pre_product_listing_args', array( $addon, 'convertJalaliMonthFilter' ) ) );
+      $this->assertFalse( has_filter( 'dokan_withdraw_amount', array( $addon, 'fixWithdrawAmountDisplay' ) ) );
+      $this->assertFalse( has_action( 'init', array( $addon, 'convertPostedDatesToGregorian' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_dokan_gated_callbacks_skip_when_language_resolves_after_init(): void {
+    if ( ! defined( 'DOKAN_PLUGIN_VERSION' ) ) {
+      define( 'DOKAN_PLUGIN_VERSION', '3.8.0' );
+    }
+
+    $this->applyLocale( 'en_US' );
+    $this->applySetting( 'fix_withdraw_numbers', true );
+
+    $GLOBALS['wppd_test_pll_language'] = false;
+
+    $saved = $this->captureHooks( self::DOKAN_HOOKS );
+
+    try {
+      $addon = ( new ReflectionClass( DokanAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $args     = array( 'm' => '140509' );
+      $expected = gregdate( 'Y-m-d H:i:s', '1405-09-01 00:00:00' );
+      $amount   = '12345';
+      $expectedAmount = Number::fixNumber( $amount );
+
+      // The language is unknown at init priority 9, so hooks register and run.
+      $converted = apply_filters( 'dokan_pre_product_listing_args', $args );
+      $this->assertArrayHasKey( 'date_query', $converted );
+      $this->assertSame( $expected, $converted['date_query'][0]['after'] );
+      $this->assertSame( $expectedAmount, apply_filters( 'dokan_withdraw_amount', $amount ) );
+      $this->assertSame( $expectedAmount, apply_filters( 'dokan_withdraw_method_field_value', $amount ) );
+
+      $_POST['_sale_price_dates_from'] = '1405-09-30';
+      $addon->convertPostedDatesToGregorian();
+      $this->assertSame( gregdate( 'Y-m-d', '1405-09-30' ), $_POST['_sale_price_dates_from'] );
+
+      $_POST['withdraw_amount'] = '۱۲۳۴۵';
+      $addon->convertPersianNumbersInPost();
+      $this->assertSame( '12345', $_POST['withdraw_amount'] );
+
+      // Polylang resolves a non-Persian language later, for example on wp priority 5.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $this->assertSame( $args, apply_filters( 'dokan_pre_product_listing_args', $args ) );
+      $this->assertSame( $amount, apply_filters( 'dokan_withdraw_amount', $amount ) );
+      $this->assertSame( $amount, apply_filters( 'dokan_withdraw_method_field_value', $amount ) );
+
+      $_POST['_sale_price_dates_from'] = '1405-09-30';
+      $addon->convertPostedDatesToGregorian();
+      $this->assertSame( '1405-09-30', $_POST['_sale_price_dates_from'] );
+
+      $_POST['withdraw_amount'] = '۱۲۳۴۵';
+      $addon->convertPersianNumbersInPost();
+      $this->assertSame( '۱۲۳۴۵', $_POST['withdraw_amount'] );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $converted = apply_filters( 'dokan_pre_product_listing_args', $args );
+      $this->assertSame( $expected, $converted['date_query'][0]['after'] );
+      $this->assertSame( $expectedAmount, apply_filters( 'dokan_withdraw_amount', $amount ) );
+      $this->assertSame( $expectedAmount, apply_filters( 'dokan_withdraw_method_field_value', $amount ) );
+
+      $_POST['_sale_price_dates_from'] = '1405-09-30';
+      $addon->convertPostedDatesToGregorian();
+      $this->assertSame( gregdate( 'Y-m-d', '1405-09-30' ), $_POST['_sale_price_dates_from'] );
+
+      $_POST['withdraw_amount'] = '۱۲۳۴۵';
+      $addon->convertPersianNumbersInPost();
+      $this->assertSame( '12345', $_POST['withdraw_amount'] );
+    } finally {
+      unset( $_POST['_sale_price_dates_from'], $_POST['withdraw_amount'] );
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_bookly_actions_skip_for_non_persian_language(): void {
+    $this->applyLocale( 'fa_IR' );
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+
+    $contexts = array();
+    $listener = static function ( $context = '' ) use ( &$contexts ) {
+      $contexts[] = $context;
+    };
+    add_action( 'wp_parsidate_jalali_datepicker_enqueue', $listener );
+
+    wp_enqueue_script( 'bookly-calendar.js', 'https://example.com/bookly-calendar.js' );
+    wp_enqueue_script( 'bookly-bookly.min.js', 'https://example.com/bookly-bookly.min.js' );
+
+    try {
+      $addon = ( new ReflectionClass( BooklyAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->adminEnqueueScriptsAction();
+
+      $this->assertFalse( has_action( 'admin_footer', array( $addon, 'adminFooterAction' ) ) );
+
+      $addon->adminFooterAction();
+      $addon->wpFooterAction();
+
+      $this->assertSame( array(), $contexts );
+    } finally {
+      remove_action( 'wp_parsidate_jalali_datepicker_enqueue', $listener );
+    }
+  }
+
+  public function test_bookly_actions_skip_when_language_resolves_after_init(): void {
+    $this->applyLocale( 'en_US' );
+    $GLOBALS['wppd_test_pll_language'] = false;
+
+    $contexts = array();
+    $listener = static function ( $context = '' ) use ( &$contexts ) {
+      $contexts[] = $context;
+    };
+    add_action( 'wp_parsidate_jalali_datepicker_enqueue', $listener );
+
+    wp_enqueue_script( 'bookly-calendar.js', 'https://example.com/bookly-calendar.js' );
+    wp_enqueue_script( 'bookly-bookly.min.js', 'https://example.com/bookly-bookly.min.js' );
+
+    $addon = ( new ReflectionClass( BooklyAddon::class ) )->newInstanceWithoutConstructor();
+
+    try {
+      // The language is unknown at admin_enqueue_scripts/wp_footer time, so hooks register.
+      $addon->adminEnqueueScriptsAction();
+      $this->assertNotFalse( has_action( 'admin_footer', array( $addon, 'adminFooterAction' ) ) );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $addon->adminFooterAction();
+      $addon->wpFooterAction();
+      $this->assertSame( array(), $contexts );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $addon->adminFooterAction();
+      $addon->wpFooterAction();
+      $this->assertSame( array( 'bookly-admin', 'bookly' ), $contexts );
+    } finally {
+      remove_action( 'admin_footer', array( $addon, 'adminFooterAction' ), PHP_INT_MAX );
+      remove_action( 'wp_parsidate_jalali_datepicker_enqueue', $listener );
+    }
+  }
+
+  public function test_pods_gate_is_skipped_for_non_persian_language(): void {
+    $this->applyLocale( 'fa_IR' );
+    $this->applySetting( 'jalali_date_fields', true );
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+
+    $saved = $this->captureHooks( array(
+      'pods_field_date_validate',
+      'pods_field_datetime_validate',
+      'pods_api_pre_save_pod_item',
+      'admin_enqueue_scripts',
+      'wp_enqueue_scripts',
+    ) );
+
+    try {
+      $addon = ( new ReflectionClass( PodsAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertFalse( has_filter( 'pods_field_date_validate', array( $addon, 'validateDateField' ) ) );
+      $this->assertFalse( has_filter( 'pods_api_pre_save_pod_item', array( $addon, 'preparePodItemDates' ) ) );
+      $this->assertFalse( has_action( 'wp_enqueue_scripts', array( $addon, 'enqueueAssets' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_pods_gate_runs_in_english_locale_and_callbacks_skip_after_delayed_non_persian_language(): void {
+    $this->applyLocale( 'en_US' );
+    $this->applySetting( 'jalali_date_fields', true );
+    $GLOBALS['wppd_test_pll_language'] = false;
+
+    $saved = $this->captureHooks( array(
+      'pods_field_date_validate',
+      'pods_field_datetime_validate',
+      'pods_api_pre_save_pod_item',
+      'admin_enqueue_scripts',
+      'wp_enqueue_scripts',
+    ) );
+
+    $pieces      = array( 'fields' => array( 'date' => array( 'type' => 'date', 'value' => '1405-07-14' ) ) );
+    $assetHandle = WP_PARSI_KEY . '_pods-jalali-datepicker';
+
+    wp_dequeue_script( $assetHandle );
+
+    try {
+      $addon = ( new ReflectionClass( PodsAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertNotFalse( has_filter( 'pods_field_date_validate', array( $addon, 'validateDateField' ) ) );
+      $this->assertNotFalse( has_action( 'wp_enqueue_scripts', array( $addon, 'enqueueAssets' ) ) );
+
+      // The language is unknown, so callbacks run.
+      $this->assertFalse( $addon->validateDateField( true, '1405-13-01' ) );
+      $this->assertSame( '2026-10-06', $addon->preparePodItemDates( $pieces )['fields']['date']['value'] );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $this->assertTrue( $addon->validateDateField( true, '1405-13-01' ) );
+      $this->assertSame( $pieces, $addon->preparePodItemDates( $pieces ) );
+      $addon->enqueueAssets();
+      $this->assertFalse( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $this->assertFalse( $addon->validateDateField( true, '1405-13-01' ) );
+      $this->assertSame( '2026-10-06', $addon->preparePodItemDates( $pieces )['fields']['date']['value'] );
+      $addon->enqueueAssets();
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+    } finally {
+      wp_dequeue_script( $assetHandle );
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_acf_gate_is_skipped_for_non_persian_language(): void {
+    $this->applyLocale( 'fa_IR' );
+    $this->applySetting( 'fix_date', true );
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+
+    $saved = $this->captureHooks( array(
+      'acf/include_field_types',
+      'acf/update_value',
+      'acf/load_value',
+      'admin_enqueue_scripts',
+      'wp_parsidate_hook_deactivator_raw_list',
+    ) );
+
+    try {
+      $addon = ( new ReflectionClass( AcfAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initM1Action();
+
+      $this->assertFalse( has_action( 'acf/include_field_types', array( $addon, 'includeField' ) ) );
+      $this->assertFalse( has_filter( 'acf/update_value', array( $addon, 'updateDatePickerValue' ) ) );
+      $this->assertFalse( has_filter( 'wp_parsidate_hook_deactivator_raw_list', array( $addon, 'addDateHooksToDeactivator' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_acf_gate_runs_in_english_locale_and_callbacks_skip_after_delayed_non_persian_language(): void {
+    $this->applyLocale( 'en_US' );
+    $this->applySetting( 'fix_date', true );
+    $GLOBALS['wppd_test_pll_language'] = false;
+
+    $saved = $this->captureHooks( array(
+      'acf/include_field_types',
+      'acf/update_value',
+      'acf/load_value',
+      'admin_enqueue_scripts',
+      'wp_parsidate_hook_deactivator_raw_list',
+    ) );
+
+    $field = array( 'type' => 'date_picker', 'display_format' => 'd/m/Y', 'return_format' => 'Y-m-d', 'jalali_date' => true );
+
+    try {
+      $addon = ( new ReflectionClass( AcfAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initM1Action();
+
+      $this->assertNotFalse( has_filter( 'acf/update_value', array( $addon, 'updateDatePickerValue' ) ) );
+      $this->assertNotFalse( has_filter( 'wp_parsidate_hook_deactivator_raw_list', array( $addon, 'addDateHooksToDeactivator' ) ) );
+
+      // The language is unknown, so callbacks run.
+      $this->assertSame( '20261006', $addon->updateDatePickerValue( '1405-07-14', 0, $field ) );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $this->assertSame( '1405-07-14', $addon->updateDatePickerValue( '1405-07-14', 0, $field ) );
+      $this->assertSame( 'd/m/Y', $addon->loadDatePickerField( $field )['display_format'] );
+      $this->assertSame( '20261006', $addon->loadDatePickerValue( '20261006', 0, $field ) );
+      $this->assertSame( 'current', $addon->formatDatePickerValue( 'current', 'raw', 0, $field, false ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $this->assertSame( '20261006', $addon->updateDatePickerValue( '1405-07-14', 0, $field ) );
+      $this->assertNotSame( '20261006', $addon->loadDatePickerValue( '20261006', 0, $field ) );
+      $this->assertSame( 'raw', $addon->formatDatePickerValue( 'current', 'raw', 0, $field, false ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_brizy_gate_is_skipped_for_non_persian_language(): void {
+    $this->applyLocale( 'fa_IR' );
+    $this->applySetting( 'persian_date', true );
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+
+    $saved = $this->captureHooks( array( 'brizy_content' ) );
+
+    try {
+      $addon = ( new ReflectionClass( BrizyAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertFalse( has_filter( 'brizy_content', array( $addon, 'filterContent' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_brizy_gate_runs_in_english_locale_and_callback_skips_after_delayed_non_persian_language(): void {
+    $this->applyLocale( 'en_US' );
+    $this->applyEmailDateSettings();
+    $this->applySetting( 'persian_date', true );
+    $this->applySetting( 'conv_contents', false );
+    $this->applySetting( 'convert_dates', true );
+    $this->applySetting( 'convert_numbers', false );
+    $GLOBALS['wppd_test_pll_language'] = false;
+
+    $saved = $this->captureHooks( array( 'brizy_content', 'wp_enqueue_scripts' ) );
+
+    try {
+      $addon = ( new ReflectionClass( BrizyAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertNotFalse( has_filter( 'brizy_content', array( $addon, 'filterContent' ) ) );
+
+      $sample    = 'Date: 21 December 2026';
+      $converted = apply_filters( 'brizy_content', $sample, null, null, 'body' );
+
+      $this->assertNotSame( $sample, $converted );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $this->assertSame( $sample, apply_filters( 'brizy_content', $sample, null, null, 'body' ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $this->assertSame( $converted, apply_filters( 'brizy_content', $sample, null, null, 'body' ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  /**
+   * @return array<string, array{string}>
+   */
+  public function deactivator_addons(): array {
+    return array(
+      'booked'               => array( BookedAddon::class ),
+      'bulky'                => array( BulkyBulkEditProductsWooCommerce::class ),
+      'formello'             => array( Formello::class ),
+      'limit login attempts' => array( LimitLoginAttempts::class ),
+      'monster insights'     => array( MonsterInsights::class ),
+      'schema pro'           => array( SchemaPro::class ),
+      'ultimate member'      => array( UltimateMember::class ),
+    );
+  }
+
+  /**
+   * @dataProvider deactivator_addons
+   *
+   * @param string $class
+   */
+  public function test_deactivator_only_gate_is_skipped_for_non_persian_language( string $class ): void {
+    $this->applyLocale( 'fa_IR' );
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+
+    $saved = $this->captureHooks( array( 'wp_parsidate_hook_deactivator_raw_list' ) );
+
+    try {
+      $addon = ( new ReflectionClass( $class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertFalse( has_filter( 'wp_parsidate_hook_deactivator_raw_list', array( $addon, 'addDateHooksToDeactivator' ) ) );
+      $this->assertSame( 'raw', $addon->addDateHooksToDeactivator( 'raw' ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  /**
+   * @dataProvider deactivator_addons
+   *
+   * @param string $class
+   */
+  public function test_deactivator_only_callback_skips_after_delayed_non_persian_language( string $class ): void {
+    $this->applyLocale( 'en_US' );
+    $GLOBALS['wppd_test_pll_language'] = false;
+
+    $saved = $this->captureHooks( array( 'wp_parsidate_hook_deactivator_raw_list' ) );
+
+    try {
+      $addon = ( new ReflectionClass( $class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertNotFalse( has_filter( 'wp_parsidate_hook_deactivator_raw_list', array( $addon, 'addDateHooksToDeactivator' ) ) );
+
+      $added = apply_filters( 'wp_parsidate_hook_deactivator_raw_list', 'raw' );
+      $this->assertNotSame( 'raw', $added );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $this->assertSame( 'raw', apply_filters( 'wp_parsidate_hook_deactivator_raw_list', 'raw' ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $this->assertSame( $added, apply_filters( 'wp_parsidate_hook_deactivator_raw_list', 'raw' ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_directories_gate_and_callbacks_follow_language(): void {
+    $this->applyLocale( 'en_US' );
+    $this->applySetting( 'datepicker', true );
+
+    $hooks      = array( 'drts_form_scripts', 'wp_print_footer_scripts', 'admin_print_footer_scripts' );
+    $assetHandle = WP_PARSI_KEY . '_directories-jalali-datepicker';
+
+    wp_dequeue_script( $assetHandle );
+
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+    $saved = $this->captureHooks( $hooks );
+
+    try {
+      $addon = ( new ReflectionClass( DirectoriesAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertFalse( has_action( 'drts_form_scripts', array( $addon, 'registerFormScripts' ) ) );
+      $this->assertFalse( has_action( 'wp_print_footer_scripts', array( $addon, 'enqueueWhenDirectoriesLoaded' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+
+    $GLOBALS['wppd_test_pll_language'] = false;
+    $saved = $this->captureHooks( $hooks );
+
+    try {
+      $addon = ( new ReflectionClass( DirectoriesAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertNotFalse( has_action( 'drts_form_scripts', array( $addon, 'registerFormScripts' ) ) );
+      $this->assertNotFalse( has_action( 'wp_print_footer_scripts', array( $addon, 'enqueueWhenDirectoriesLoaded' ) ) );
+
+      // The language is unknown, so the callback runs.
+      $addon->registerFormScripts( array( 'datepicker' ) );
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      wp_enqueue_script( 'drts', 'https://example.com/drts.js' );
+      wp_dequeue_script( $assetHandle );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $addon->enqueueWhenDirectoriesLoaded();
+      $this->assertFalse( wp_script_is( $assetHandle, 'enqueued' ) );
+      $addon->registerFormScripts( array( 'datepicker' ) );
+      $this->assertFalse( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $addon->enqueueWhenDirectoriesLoaded();
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+      wp_dequeue_script( $assetHandle );
+      $addon->registerFormScripts( array( 'datepicker' ) );
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+    } finally {
+      wp_dequeue_script( 'drts' );
+      wp_dequeue_script( $assetHandle );
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_elementor_gate_and_callbacks_follow_language(): void {
+    $this->applyLocale( 'en_US' );
+    $this->applySetting( 'fix_editor_date_time', true );
+    $this->applySetting( 'fix_front_date_fields', true );
+    $this->applySetting( 'fix_submissions_dates', true );
+
+    $hooks        = array( 'elementor/editor/after_enqueue_styles', 'elementor/editor/after_enqueue_scripts', 'wp_enqueue_scripts', 'admin_enqueue_scripts' );
+    $assetHandle  = WP_PARSI_KEY . '_elementor-jalali-date';
+    $editorHandle = WP_PARSI_KEY . '_elementor-jalali-date-editor';
+    $adminHandle  = WP_PARSI_KEY . '_elementor-jalali-date-admin';
+
+    wp_dequeue_script( $assetHandle );
+    wp_dequeue_script( $editorHandle );
+    wp_dequeue_script( $adminHandle );
+    wp_register_style( 'elementor-editor', 'https://example.com/elementor-editor.css' );
+
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+    $saved = $this->captureHooks( $hooks );
+
+    try {
+      $addon = ( new ReflectionClass( ElementorAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertFalse( has_action( 'wp_enqueue_scripts', array( $addon, 'enqueueFrontAssets' ) ) );
+      $this->assertFalse( has_action( 'elementor/editor/after_enqueue_styles', array( $addon, 'fixEditorStyle' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+
+    $GLOBALS['wppd_test_pll_language'] = false;
+    $saved = $this->captureHooks( $hooks );
+
+    try {
+      $addon = ( new ReflectionClass( ElementorAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertNotFalse( has_action( 'wp_enqueue_scripts', array( $addon, 'enqueueFrontAssets' ) ) );
+
+      // The language is unknown, so the callback runs.
+      $addon->enqueueFrontAssets();
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      wp_dequeue_script( $assetHandle );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $addon->enqueueFrontAssets();
+      $this->assertFalse( wp_script_is( $assetHandle, 'enqueued' ) );
+      $addon->enqueueEditorAssets();
+      $this->assertFalse( wp_script_is( $editorHandle, 'enqueued' ) );
+      $addon->enqueueAdminAssets( 'elementor_page_e-form-submissions' );
+      $this->assertFalse( wp_script_is( $adminHandle, 'enqueued' ) );
+      $addon->fixEditorStyle();
+      $this->assertEmpty( wp_styles()->get_data( 'elementor-editor', 'after' ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $addon->enqueueFrontAssets();
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+      $addon->enqueueEditorAssets();
+      $this->assertTrue( wp_script_is( $editorHandle, 'enqueued' ) );
+      $addon->enqueueAdminAssets( 'elementor_page_e-form-submissions' );
+      $this->assertTrue( wp_script_is( $adminHandle, 'enqueued' ) );
+      $addon->fixEditorStyle();
+      $this->assertNotEmpty( wp_styles()->get_data( 'elementor-editor', 'after' ) );
+    } finally {
+      wp_dequeue_script( $assetHandle );
+      wp_dequeue_script( $editorHandle );
+      wp_dequeue_script( $adminHandle );
+      wp_deregister_style( 'elementor-editor' );
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_edd_gate_and_callbacks_follow_language(): void {
+    $this->applyLocale( 'en_US' );
+    $this->applySetting( 'add_toman_currency', true );
+    $this->applySetting( 'fix_prices', true );
+    $this->applySetting( 'fix_currency', true );
+    $this->applySetting( 'remove_decimals', true );
+
+    $hooks = array( 'edd_currencies', 'edd_rial_currency_filter_after', 'edd_toman_currency_filter_after', 'edd_format_amount_decimals' );
+
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+    $saved = $this->captureHooks( $hooks );
+
+    try {
+      $addon = ( new ReflectionClass( EddAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertFalse( has_filter( 'edd_currencies', array( $addon, 'addTomanCurrency' ) ) );
+      $this->assertFalse( has_filter( 'edd_rial_currency_filter_after', array( $addon, 'fixNumbersToPersian' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+
+    $GLOBALS['wppd_test_pll_language'] = false;
+    $saved = $this->captureHooks( $hooks );
+    $expected = Number::fixNumber( '123' );
+
+    try {
+      $addon = ( new ReflectionClass( EddAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertNotFalse( has_filter( 'edd_currencies', array( $addon, 'addTomanCurrency' ) ) );
+
+      // The language is unknown, so callbacks run.
+      $this->assertSame( $expected, apply_filters( 'edd_rial_currency_filter_after', '123', 0 ) );
+      $this->assertArrayHasKey( 'TOMAN', apply_filters( 'edd_currencies', array() ) );
+      $this->assertSame( 'ریال', apply_filters( 'edd_toman_currency_filter_after', 'RIAL', 0 ) );
+      $this->assertSame( 0, apply_filters( 'edd_format_amount_decimals', 2, 10, 'RIAL' ) );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $this->assertSame( '123', apply_filters( 'edd_rial_currency_filter_after', '123', 0 ) );
+      $this->assertArrayNotHasKey( 'TOMAN', apply_filters( 'edd_currencies', array() ) );
+      $this->assertSame( 'RIAL', apply_filters( 'edd_toman_currency_filter_after', 'RIAL', 0 ) );
+      $this->assertSame( 2, apply_filters( 'edd_format_amount_decimals', 2, 10, 'RIAL' ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $this->assertSame( $expected, apply_filters( 'edd_rial_currency_filter_after', '123', 0 ) );
+      $this->assertArrayHasKey( 'TOMAN', apply_filters( 'edd_currencies', array() ) );
+      $this->assertSame( 'ریال', apply_filters( 'edd_toman_currency_filter_after', 'RIAL', 0 ) );
+      $this->assertSame( 0, apply_filters( 'edd_format_amount_decimals', 2, 10, 'RIAL' ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_rankmath_gate_and_callbacks_follow_language(): void {
+    $this->applyLocale( 'en_US' );
+
+    $hooks = array(
+      'rank_math/opengraph/facebook/article_published_time',
+      'rank_math/opengraph/facebook/article_modified_time',
+      'rank_math/json_ld',
+      'rank_math/snippet/rich_snippet_product_entity',
+    );
+
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+    $saved = $this->captureHooks( $hooks );
+
+    try {
+      $addon = ( new ReflectionClass( RankMathAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertFalse( has_filter( 'rank_math/opengraph/facebook/article_published_time', array( $addon, 'convert_date_time' ) ) );
+      $this->assertFalse( has_filter( 'rank_math/snippet/rich_snippet_product_entity', array( $addon, 'fix_price_currency' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+
+    $GLOBALS['wppd_test_pll_language'] = false;
+    $saved = $this->captureHooks( $hooks );
+
+    try {
+      $addon = ( new ReflectionClass( RankMathAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertNotFalse( has_filter( 'rank_math/opengraph/facebook/article_published_time', array( $addon, 'convert_date_time' ) ) );
+
+      $jalali   = '1405-07-14';
+      $expected = gregdate( 'c', $jalali );
+      $entity   = array( 'offers' => array( 'priceCurrency' => 'IRT', 'price' => '10' ) );
+
+      $jsonld        = array( array( '@type' => 'Product', 'datePublished' => '1405-07-14 10:00:00' ) );
+      $convertedData = apply_filters( 'rank_math/json_ld', $jsonld, null );
+
+      // The language is unknown, so callbacks run.
+      $this->assertSame( $expected, apply_filters( 'rank_math/opengraph/facebook/article_published_time', $jalali ) );
+      $this->assertSame( 'IRR', apply_filters( 'rank_math/snippet/rich_snippet_product_entity', $entity )['offers']['priceCurrency'] );
+      $this->assertNotSame( $jsonld, $convertedData );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $this->assertSame( $jalali, apply_filters( 'rank_math/opengraph/facebook/article_published_time', $jalali ) );
+      $this->assertSame( $entity, apply_filters( 'rank_math/snippet/rich_snippet_product_entity', $entity ) );
+      $this->assertSame( $jsonld, apply_filters( 'rank_math/json_ld', $jsonld, null ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $this->assertSame( $expected, apply_filters( 'rank_math/opengraph/facebook/article_published_time', $jalali ) );
+      $this->assertSame( 'IRR', apply_filters( 'rank_math/snippet/rich_snippet_product_entity', $entity )['offers']['priceCurrency'] );
+      $this->assertSame( $convertedData, apply_filters( 'rank_math/json_ld', $jsonld, null ) );
     } finally {
       $this->restoreHooks( $saved );
     }
