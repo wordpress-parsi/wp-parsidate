@@ -51,7 +51,8 @@ class JetEngine extends Addon {
 
     // Admin behavior needs persian_date. It runs in any WordPress locale when
     // no Polylang/WPML language is set, and is skipped only when Polylang or
-    // WPML reports a non-Persian language.
+    // WPML reports a non-Persian language. Callbacks re-check the language
+    // because Polylang can resolve it after init (for example on the wp action).
     if ( Settings::get( 'persian_date', false ) && ! Multilingual::isNonPersian() ) {
       // Jalali datepicker for JetEngine meta box date fields + Shamsi conversion
       // in the admin edit screens (display and save).
@@ -94,6 +95,10 @@ class JetEngine extends Addon {
    * Enqueue Jalali datepicker for JetEngine meta box date fields
    */
   public function adminEnqueueScripts(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $screen = get_current_screen();
 
     if ( ! $screen || $screen->base !== 'post' ) {
@@ -156,6 +161,10 @@ class JetEngine extends Addon {
    * @return string
    */
   public function convertMetaDateToJalali( $formattedDate, $timestamp, $format ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $formattedDate;
+    }
+
     if ( empty( $timestamp ) ) {
       return $formattedDate;
     }
@@ -180,6 +189,10 @@ class JetEngine extends Addon {
    * @return int
    */
   public function convertMetaDateToGregorian( $timestamp, $value ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $timestamp;
+    }
+
     if ( ! is_string( $value ) || empty( $value ) ) {
       return $timestamp;
     }
@@ -210,6 +223,10 @@ class JetEngine extends Addon {
    * @return mixed
    */
   public function convertPreGetMetaDateToJalali( $value, $post, $key, $default, $field ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $value;
+    }
+
     if ( $value === false && isset( $field['input_type'] ) ) {
       $meta       = get_post_meta( $post->ID, $key, false );
       $fieldValue = empty( $meta ) ? $default : $meta[0];
@@ -236,6 +253,10 @@ class JetEngine extends Addon {
    * @param int $postId Post ID
    */
   public function convertMetaDateFieldsToGregorian( $postId ) {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     // Only the date format of the request is normalized here, before JetEngine saves it.
     // WordPress has already verified the nonce of the edit post request.
     // phpcs:ignore WordPress.Security.NonceVerification.Missing

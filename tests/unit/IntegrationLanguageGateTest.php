@@ -98,6 +98,14 @@ class IntegrationLanguageGateTest extends WP_UnitTestCase {
     $this->filters[] = array( 'locale', $filter );
   }
 
+  private function applyEmailDateSettings(): void {
+    $this->applySetting( 'persian_date', false );
+    $this->applySetting( 'conv_dates', false );
+    $this->applySetting( 'months_name_type', 'persian' );
+    $this->applySetting( 'dual_date', false );
+    $this->applySetting( 'fix_email_content_dates', true );
+  }
+
   /**
    * @param string[] $hooks
    *
@@ -260,6 +268,129 @@ class IntegrationLanguageGateTest extends WP_UnitTestCase {
       }
     } finally {
       update_option( 'active_plugins', $activePlugins );
+    }
+  }
+
+  public function test_woocommerce_gated_callbacks_skip_when_language_resolves_after_init(): void {
+    $this->applyLocale( 'en_US' );
+    $this->applyEmailDateSettings();
+
+    $GLOBALS['wppd_test_pll_language'] = false;
+
+    $saved = $this->captureHooks( self::WOO_HOOKS );
+
+    try {
+      $addon = ( new ReflectionClass( WooCommerceAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $sample         = 'Order date: 21 December 2026';
+      $expected       = 'Order date: ' . parsidate( 'j F Y', '2026-12-21', 'eng' );
+      $checkout       = array( 'billing_city' => 'علي' );
+      $checkoutParsed = array( 'billing_city' => 'علی' );
+
+      // The language is unknown at init priority 9, so hooks register and run.
+      $this->assertSame( $expected, apply_filters( 'woocommerce_mail_content', $sample ) );
+      $this->assertSame( $checkoutParsed, apply_filters( 'woocommerce_checkout_posted_data', $checkout ) );
+
+      // Polylang resolves a non-Persian language later, for example on wp priority 5.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $this->assertSame( $sample, apply_filters( 'woocommerce_mail_content', $sample ) );
+      $this->assertSame( $checkout, apply_filters( 'woocommerce_checkout_posted_data', $checkout ) );
+      $this->assertSame( array(), apply_filters( 'wp_parsidate_wp_admin_notice', array() ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $this->assertSame( $expected, apply_filters( 'woocommerce_mail_content', $sample ) );
+      $this->assertSame( $checkoutParsed, apply_filters( 'woocommerce_checkout_posted_data', $checkout ) );
+      $notices = apply_filters( 'wp_parsidate_wp_admin_notice', array() );
+      $this->assertContains( 'wc_analytics_shamsi_date', array_column( $notices, 'id' ) );
+    } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_woocommerce_email_callback_skips_when_wpml_language_resolves_after_init(): void {
+    $activePlugins = (array) get_option( 'active_plugins', array() );
+    update_option( 'active_plugins', array_values( array_unique( array_merge( $activePlugins, array( 'sitepress-multilingual-cms/sitepress.php' ) ) ) ) );
+
+    $language = false;
+    $wpml     = static function () use ( &$language ) {
+      return $language;
+    };
+    add_filter( 'wpml_current_language', $wpml );
+
+    $this->applyLocale( 'en_US' );
+    $this->applyEmailDateSettings();
+
+    $GLOBALS['wppd_test_pll_language'] = false;
+    $saved = $this->captureHooks( self::WOO_HOOKS );
+
+    try {
+      $addon = ( new ReflectionClass( WooCommerceAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $sample   = 'Order date: 21 December 2026';
+      $expected = 'Order date: ' . parsidate( 'j F Y', '2026-12-21', 'eng' );
+
+      $this->assertSame( $expected, apply_filters( 'woocommerce_mail_content', $sample ) );
+
+      $language = 'en';
+
+      $this->assertSame( $sample, apply_filters( 'woocommerce_mail_content', $sample ) );
+
+      $language = 'fa';
+
+      $this->assertSame( $expected, apply_filters( 'woocommerce_mail_content', $sample ) );
+    } finally {
+      $this->restoreHooks( $saved );
+      remove_filter( 'wpml_current_language', $wpml );
+      update_option( 'active_plugins', $activePlugins );
+    }
+  }
+
+  public function test_jetengine_gated_callbacks_skip_when_language_resolves_after_init(): void {
+    $this->applyLocale( 'en_US' );
+    $this->applySetting( 'persian_date', true );
+    $this->applySetting( 'datepicker', true );
+    $this->applySetting( 'date_to_shamsi', true );
+
+    $GLOBALS['wppd_test_pll_language'] = false;
+
+    $saved = $this->captureHooks( self::JET_HOOKS );
+
+    try {
+      $addon = ( new ReflectionClass( JetEngine::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $timestamp = strtotime( '2026-12-21 00:00:00' );
+      $formatted = '2026-12-21';
+      $expected  = parsidate( 'Y-m-d', $timestamp, 'eng' );
+      $fallback  = 123;
+      $post      = (object) array( 'ID' => 0 );
+      $field     = array( 'input_type' => 'date' );
+
+      // The language is unknown at init priority 9, so hooks register and run.
+      $this->assertSame( $expected, apply_filters( 'cx_post_meta/date', $formatted, $timestamp, 'Y-m-d' ) );
+      $this->assertSame( $expected, apply_filters( 'cx_post_meta/pre_get_meta', false, $post, 'wppd_test_date', $timestamp, $field ) );
+      $this->assertSame( $expected, apply_filters( 'jet-engine/options-pages/date', $formatted, $timestamp, 'Y-m-d' ) );
+
+      // Polylang resolves a non-Persian language later, for example on wp priority 5.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $this->assertSame( $formatted, apply_filters( 'cx_post_meta/date', $formatted, $timestamp, 'Y-m-d' ) );
+      $this->assertSame( $fallback, apply_filters( 'cx_post_meta/strtotime', $fallback, '1405-09-30' ) );
+      $this->assertFalse( apply_filters( 'cx_post_meta/pre_get_meta', false, $post, 'wppd_test_date', $timestamp, $field ) );
+      $this->assertSame( $formatted, apply_filters( 'jet-engine/options-pages/date', $formatted, $timestamp, 'Y-m-d' ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $this->assertSame( $expected, apply_filters( 'cx_post_meta/date', $formatted, $timestamp, 'Y-m-d' ) );
+      $this->assertSame( strtotime( gregdate( 'Y-m-d', '1405-09-30' ) ), apply_filters( 'cx_post_meta/strtotime', $fallback, '1405-09-30' ) );
+      $this->assertSame( $expected, apply_filters( 'cx_post_meta/pre_get_meta', false, $post, 'wppd_test_date', $timestamp, $field ) );
+      $this->assertSame( $expected, apply_filters( 'jet-engine/options-pages/date', $formatted, $timestamp, 'Y-m-d' ) );
+    } finally {
+      $this->restoreHooks( $saved );
     }
   }
 

@@ -65,6 +65,8 @@ class WooCommerce extends Addon {
 
     // Run in any WordPress locale when no Polylang/WPML language is set.
     // Skip the gated hooks only when Polylang or WPML reports a non-Persian language.
+    // Callbacks re-check the language because Polylang can resolve it after init
+    // (for example on the wp action when the language is set from content).
     if ( ! Multilingual::isNonPersian() ) {
       if ( $this->getSetting( 'fix_prices', false ) ) {
         add_filter( 'wc_price', [ $this, 'fixNumbersToPersian' ], 100 );
@@ -148,6 +150,10 @@ class WooCommerce extends Addon {
    * @return array Notice array list
    */
   public function adminNotice( array $notices ): array {
+    if ( Multilingual::isNonPersian() ) {
+      return $notices;
+    }
+
     $notices[] = array(
       'id'          => 'wc_analytics_shamsi_date',
       'message'     => sprintf(
@@ -164,6 +170,10 @@ class WooCommerce extends Addon {
   }
 
   public function convertEmailContentNumbers( $message ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $message;
+    }
+
     return NumberConverter::convertContent( $message );
   }
 
@@ -184,6 +194,10 @@ class WooCommerce extends Addon {
   public function convertEmailContentDates( $message ): string {
     if ( ! is_string( $message ) || $message === '' ) {
       return '';
+    }
+
+    if ( Multilingual::isNonPersian() ) {
+      return $message;
     }
 
     // Dual dates already show both calendars; converting the Gregorian half would duplicate it.
@@ -238,6 +252,10 @@ class WooCommerce extends Addon {
   }
 
   public function checkoutBlockCitySelect() {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     global $cities;
 
     if ( is_admin() || ! function_exists( 'is_checkout' ) || ! $this->getSetting( 'dropdown_cities', false ) ) {
@@ -313,6 +331,10 @@ class WooCommerce extends Addon {
    * @return void
    */
   public function validatePhoneNumber( $data, $errors ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     // This pattern ensures the phone number follows the specified structure for both mobile and landline numbers
     if ( ! preg_match( '/^(0|0098|\+98)?(9\d{9}|[1-8]\d{9,10})$/', Number::toEnglish( wc_get_post_data_by_key( 'billing_phone' ) ) ) ) {
       $errors->add( 'invalid_phone', __( '<strong>Phone number</strong> is invalid.', 'wp-parsidate' ) );
@@ -327,6 +349,10 @@ class WooCommerce extends Addon {
    * @param string|null $country The country code the phone is being validated for, or null if unknown.
    */
   public function validatePhone( $valid, $phone, $country ): bool {
+    if ( Multilingual::isNonPersian() ) {
+      return (bool) $valid;
+    }
+
     if ( $valid ) {
       return $valid;
     }
@@ -346,6 +372,10 @@ class WooCommerce extends Addon {
    * @return bool
    */
   public function validatePostcode( $valid, $postcode, $country ): bool {
+    if ( Multilingual::isNonPersian() ) {
+      return (bool) $valid;
+    }
+
     if ( 'IR' !== $country ) {
       return $valid;
     }
@@ -366,6 +396,10 @@ class WooCommerce extends Addon {
    * @since   4.0.1
    */
   public function convertNonPersianValuesInCheckout( $data ): array {
+    if ( Multilingual::isNonPersian() ) {
+      return $data;
+    }
+
     $persian_fields = array(
       'billing_postcode',
       'billing_city',
@@ -458,6 +492,10 @@ class WooCommerce extends Addon {
    * @since 4.1.0
    */
   public function acceptPersianNumbersInCheckout(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     // WooCommerce has already verified this nonce (same fields as WC_Checkout::process_checkout()) before firing woocommerce_checkout_process.
     $nonce = '';
     if ( isset( $_REQUEST['woocommerce-process-checkout-nonce'] ) ) {
@@ -497,6 +535,10 @@ class WooCommerce extends Addon {
    * @since 6.0
    */
   public function acceptPersianNumbersInPostCode( $postcode, $country ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $postcode;
+    }
+
     if ( 'IR' === $country && $this->getSetting( 'fix_persian_postcode', false ) ) {
       $postcode = Number::toEnglish( $postcode );
     }
@@ -513,6 +555,10 @@ class WooCommerce extends Addon {
    * @since 6.0
    */
   public function fixPersianNumbersInPhone( $phone, $order ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $phone;
+    }
+
     if ( $order->get_shipping_country() === 'IR' && $this->getSetting( 'fix_persian_phone', false ) ) {
       $phone = Number::toEnglish( $phone );
     }
@@ -527,6 +573,10 @@ class WooCommerce extends Addon {
    * @since           4.0.0
    */
   public function changeReportDates(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only report filter values of the WooCommerce reports screen, which has no nonce.
     $page = sanitize_text_field( wp_unslash( $_GET['page'] ?? '' ) );
 
@@ -612,6 +662,10 @@ class WooCommerce extends Addon {
    * @since 6.4.2
    */
   public function fixOrderDateDigits( string $date, string $format ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $date;
+    }
+
     // Only the four formats WooCommerce renders those fields with, and only on their
     // screen, so no other date on the site loses its Persian digits.
     if ( ! in_array( $format, [ 'Y-m-d', 'H', 'i', 's' ], true ) || ! $this->isOrderEditScreen() ) {
@@ -652,6 +706,10 @@ class WooCommerce extends Addon {
    * @since 4.0.0
    */
   public function fixShowCreatedOrderDate(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $current_screen = $this->getCurrentScreen();
 
     if ( 'legacy_report' === $current_screen ) {
@@ -731,6 +789,10 @@ class WooCommerce extends Addon {
    * @since 4.0.0
    */
   public function removeCouponExpiryDateColumn( $columns ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $columns;
+    }
+
     unset( $columns['expiry_date'] );
 
     $columns['wpp_expiry_date'] = esc_html__( 'Expiry date', 'wp-parsidate' );
@@ -747,6 +809,10 @@ class WooCommerce extends Addon {
    * @since 4.0.0
    */
   public function printCouponExpiryDateColumn( $column, $postID ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     if ( $column === 'wpp_expiry_date' ) {
       $date = get_post_meta( $postID, 'date_expires', true );
 
@@ -768,6 +834,10 @@ class WooCommerce extends Addon {
    * @since           4.0.0
    */
   public function changeOrderDateAndCouponExpiresMeta( $metadata, $object_id, $meta_key, $single ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $metadata;
+    }
+
     if ( 'date_expires' !== $meta_key ) {
       return $metadata;
     }
@@ -790,6 +860,10 @@ class WooCommerce extends Addon {
   }
 
   public function validateCouponsDate( $coupon_id ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $expiry_date = Number::toEnglish( wc_get_post_data_by_key( 'expiry_date' ) );
 
     if ( empty( $expiry_date ) ) {
@@ -811,6 +885,10 @@ class WooCommerce extends Addon {
    * @since           4.0.0
    */
   public function validateVariableProductDates( $product_id ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     // WooCommerce has already verified this nonce in its save variations ajax request.
     if ( ! check_ajax_referer( 'save-variations', 'security', false ) ) {
       return;
@@ -871,6 +949,10 @@ class WooCommerce extends Addon {
    * @since           4.0.0
    */
   public function validateNonVariableProductDates( $product_id ) {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     // WooCommerce has already verified this nonce before firing woocommerce_process_product_meta.
     if ( ! isset( $_POST['woocommerce_meta_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['woocommerce_meta_nonce'] ) ), 'woocommerce_save_data' ) ) {
       return;
@@ -918,6 +1000,10 @@ class WooCommerce extends Addon {
    * @since 5.0.2
    */
   public function changeOrderDateOnSave( $order_id ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     // Download expiry dates are posted with the same form but saved by another handler,
     // so they have to be converted even when the order date itself is left alone.
     $this->fixPostedDownloadExpires();
@@ -1129,6 +1215,10 @@ class WooCommerce extends Addon {
    * @return void
    */
   public function keepOrderDate( $order_id ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $settled                = $this->settledOrderDate;
     $this->settledOrderDate = null;
 
@@ -1161,6 +1251,10 @@ class WooCommerce extends Addon {
    * @since 6.3.1
    */
   public function filterDateInputHtmlPattern( string $pattern ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $pattern;
+    }
+
     return '[0-9۰-۹]{4}-(0[1-9]|1[012]|۰[۱-۹]|۱[۰۱۲])-(0[1-9]|1[0-9]|2[0-9]|3[01]|۰[۱-۹]|۱[۰-۹]|۲[۰-۹]|۳[۰۱])';
   }
 
@@ -1170,6 +1264,10 @@ class WooCommerce extends Addon {
    * @since           4.0.0
    */
   public function adminEnqueueJalaliScripts(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $screen        = get_current_screen();
     $currentScreen = is_null( $screen ) ? false : $screen->id;
     $pluginVersion = Assets::getVersion();
@@ -1216,6 +1314,10 @@ class WooCommerce extends Addon {
   }
 
   public function adminEnqueueScripts(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $pluginVersion = Assets::getVersion();
     $debugName     = WP_PARSI_DEBUG_MODE ? '' : '.min';
 
@@ -1233,6 +1335,10 @@ class WooCommerce extends Addon {
    * @since 5.0.0
    */
   public function fixEmailTime( $style, $email ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $style;
+    }
+
     return $style . 'time{unicode-bidi:embed!important}';
   }
 
@@ -1243,12 +1349,20 @@ class WooCommerce extends Addon {
    * @since 5.0.0
    */
   public function fixDateTimeDirection(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     if ( is_woocommerce() || is_wc_endpoint_url() || is_cart() || is_checkout() ) {
       echo '<style>mark.order-date,time{unicode-bidi:embed!important}</style>';
     }
   }
 
   public function fixNumbersToPersian( $content ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $content;
+    }
+
     return Number::fixNumber( $content );
   }
 
