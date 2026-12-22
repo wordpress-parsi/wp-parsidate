@@ -13,13 +13,20 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
-use WPParsidate\Helper\Date;
+use WPParsidate\Helper\{Date, Multilingual};
 
 class ACF extends Addon {
   public string $addonID = 'acf';
   public string $currentTab = 'integration';
 
   public function initM1Action(): void {
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip when Polylang or WPML reports a non-Persian language. Callbacks
+    // re-check the language because Polylang can resolve it after init.
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     if ( $this->getSetting( 'fix_date', false ) ) {
       add_action( 'acf/include_field_types', [ $this, 'includeField' ] ); // v5
       add_action( 'acf/register_fields', [ $this, 'includeField' ] ); // v4
@@ -42,6 +49,10 @@ class ACF extends Addon {
   }
 
   public function fixDatePickerScript(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     wp_add_inline_script( WP_PARSI_KEY . '_datepicker', "document.addEventListener('DOMContentLoaded', function () {
           setTimeout(function () {
             function wppdAcfJalaliDatePickerMirror() {
@@ -60,6 +71,10 @@ class ACF extends Addon {
   }
 
   public function addOptionToDatePickerSettings( $field ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     if ( $field['type'] === 'date_picker' ) {
       acf_render_field_setting( $field, array(
         'label'        => esc_html__( 'Convert to Shamsi Date', 'wp-parsidate' ),
@@ -72,6 +87,10 @@ class ACF extends Addon {
   }
 
   public function formatDatePickerValue( $currentValue, $value, $postID, $field, $escapeHTML ): ?string {
+    if ( Multilingual::isNonPersian() ) {
+      return $currentValue;
+    }
+
     if ( $field['type'] === 'date_picker' && $field['jalali_date'] && ! is_admin() ) {
       return $escapeHTML ? esc_html( $escapeHTML ) : $value;
     }
@@ -80,6 +99,10 @@ class ACF extends Addon {
   }
 
   public function loadDatePickerField( $field ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $field;
+    }
+
     if ( $field['type'] === 'date_picker' && is_admin() ) {
       $field['display_format'] = 'Y-m-d';
     }
@@ -88,6 +111,10 @@ class ACF extends Addon {
   }
 
   public function loadDatePickerValue( $value, $postID, $field ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $value;
+    }
+
     if ( $field['type'] === 'date_picker' && ! empty( $value ) ) {
       if ( ! $field['jalali_date'] && ! is_admin() ) {
         return $value;
@@ -101,6 +128,10 @@ class ACF extends Addon {
   }
 
   public function updateDatePickerValue( $value, $postID, $field ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $value;
+    }
+
     if ( $field['type'] === 'date_picker' && ! empty( $value ) ) {
       if ( is_numeric( $value ) && strlen( $value ) === 8 ) {
         $year  = substr( $value, 0, 4 );
@@ -125,6 +156,10 @@ class ACF extends Addon {
    * @since               4.0.0
    */
   public function includeField( $version = false ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $version = $version ? (int) $version : 4;
 
     include_once( 'ACF/class-wpp-acf-datepicker-v' . (float) $version . '.php' );

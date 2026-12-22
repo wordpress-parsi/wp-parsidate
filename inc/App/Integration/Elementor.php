@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
 use WPParsidate\Core\Names;
-use WPParsidate\Helper\Assets;
+use WPParsidate\Helper\{Assets, Multilingual};
 
 class Elementor extends Addon {
   public string $addonID = 'elementor';
@@ -34,6 +34,13 @@ class Elementor extends Addon {
   private const assetPrefix = WP_PARSI_KEY . '_elementor';
 
   public function initAction(): void {
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip when Polylang or WPML reports a non-Persian language. Callbacks
+    // re-check the language because Polylang can resolve it after init.
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     add_action( "elementor/editor/after_enqueue_styles", [ $this, 'fixEditorStyle' ] );
 
     if ( $this->getSetting( 'fix_editor_date_time', false ) ) {
@@ -55,7 +62,7 @@ class Elementor extends Addon {
    * @return void
    */
   public function enqueueFrontAssets(): void {
-    if ( ! $this->shouldEnqueueFront() ) {
+    if ( Multilingual::isNonPersian() || ! $this->shouldEnqueueFront() ) {
       return;
     }
 
@@ -88,6 +95,10 @@ class Elementor extends Addon {
    * @return void
    */
   public function enqueueEditorAssets(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $pluginVersion = Assets::getVersion();
     $debugName     = WP_PARSI_DEBUG_MODE ? '' : '.min';
 
@@ -115,6 +126,10 @@ class Elementor extends Addon {
    * @return void
    */
   public function enqueueAdminAssets( $hookSuffix = '' ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $pluginVersion = Assets::getVersion();
     $debugName     = WP_PARSI_DEBUG_MODE ? '' : '.min';
 
@@ -137,6 +152,10 @@ class Elementor extends Addon {
    * @return void
    */
   public function fixEditorStyle(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $wpp_elementor_css = "
       body, .tipsy-inner, .elementor-button, .elementor-panel {
         font-family: Tahoma,Arial,Helvetica,Verdana,sans-serif;

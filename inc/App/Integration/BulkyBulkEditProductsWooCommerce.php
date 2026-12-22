@@ -11,15 +11,24 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
+use WPParsidate\Helper\Multilingual;
 
 class BulkyBulkEditProductsWooCommerce extends Addon {
   public string $addonID = 'bulky_bulk_edit_products_woo';
 
   public function initAction(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     add_filter( 'wp_parsidate_hook_deactivator_raw_list', [ $this, 'addDateHooksToDeactivator' ] );
   }
 
   public function addDateHooksToDeactivator( $rawList ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $rawList;
+    }
+
     $rawList .= "\nwp_date,get_product_data,BULKY\Admin\Handle_Product\ndate_i18n,get_product_data,BULKY\Admin\Handle_Product";
 
     return $rawList;

@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
 use WPParsidate\Core\Names;
-use WPParsidate\Helper\Assets;
+use WPParsidate\Helper\{Assets, Multilingual};
 
 class Bookly extends Addon {
   public string $addonID = 'bookly';
@@ -34,6 +34,14 @@ class Bookly extends Addon {
   }
 
   public function wpFooterAction(): void {
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip when Polylang or WPML reports a non-Persian language. Callbacks
+    // re-check the language because Polylang can resolve it after init
+    // (for example on the wp action when the language is set from content).
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     global $wp_locale;
     $hasFreeBookingForm = wp_script_is( 'bookly-bookly.min.js', 'enqueued' );
     $hasProCalendar     = wp_script_is( 'bookly-frontend-calendar.js', 'enqueued' );
@@ -169,10 +177,18 @@ class Bookly extends Addon {
   }
 
   public function adminEnqueueScriptsAction(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     add_action( 'admin_footer', [ $this, 'adminFooterAction' ], PHP_INT_MAX );
   }
 
   public function adminFooterAction(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $hasCalendarJs   = wp_script_is( 'bookly-calendar.js', 'enqueued' );
     $hasCardJs       = wp_script_is( 'bookly-appointment-card.js', 'enqueued' );
     $hasDateRangeJs  = wp_script_is( 'bookly-daterangepicker.js', 'enqueued' );

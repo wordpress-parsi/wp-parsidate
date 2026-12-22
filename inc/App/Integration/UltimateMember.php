@@ -11,15 +11,24 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
+use WPParsidate\Helper\Multilingual;
 
 class UltimateMember extends Addon {
   public string $addonID = 'ultimate_member';
 
   public function initAction(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     add_filter( 'wp_parsidate_hook_deactivator_raw_list', [ $this, 'addDateHooksToDeactivator' ] );
   }
 
   public function addDateHooksToDeactivator( $rawList ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $rawList;
+    }
+
     $rawList .= "\nwp_date,weekly_events,um\core\Cron\nwp_date,daily_events,um\core\Cron\nwp_date,twicedaily_events,um\core\Cron\nwp_date,hourly_events,um\core\Cron\nwp_date,um_profile_field_filter_hook__date";
 
     return $rawList;

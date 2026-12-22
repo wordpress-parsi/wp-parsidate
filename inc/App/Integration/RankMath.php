@@ -13,12 +13,19 @@ defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
 use WPParsidate\Core\WPP_ParsiDate;
-use WPParsidate\Helper\{Number, Date};
+use WPParsidate\Helper\{Number, Date, Multilingual};
 
 class RankMath extends Addon {
   public string $addonID = 'rank_math';
 
   public function initAction(): void {
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip when Polylang or WPML reports a non-Persian language. Callbacks
+    // re-check the language because Polylang can resolve it after init.
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     add_filter( "rank_math/opengraph/facebook/article_published_time", [ $this, 'convert_date_time' ] );
     add_filter( "rank_math/opengraph/facebook/article_modified_time", [ $this, 'convert_date_time' ] );
     add_filter( "rank_math/json_ld", [ $this, 'json_ld' ], 20, 2 );
@@ -42,12 +49,16 @@ class RankMath extends Addon {
 
   /* @hook */
   public function convert_date_time( $content ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $content;
+    }
+
     return $this->convert( $content );
   }
 
   /* @hook */
   public function json_ld( $data, $jsonld ) {
-    if ( empty( $data ) || ! is_array( $data ) ) {
+    if ( Multilingual::isNonPersian() || empty( $data ) || ! is_array( $data ) ) {
       return $data;
     }
 
@@ -129,6 +140,10 @@ class RankMath extends Addon {
 
   /* @hook */
   public function fix_price_currency( $entity ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $entity;
+    }
+
     if ( isset( $entity['offers']['priceCurrency'] ) and strtoupper( $entity['offers']['priceCurrency'] ) === "IRT" ) {
 
       $entity['offers']['priceCurrency'] = 'IRR';

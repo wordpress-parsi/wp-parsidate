@@ -11,15 +11,24 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
+use WPParsidate\Helper\Multilingual;
 
 class LimitLoginAttempts extends Addon {
   public string $addonID = 'limit_login_attempts';
 
   public function initAction(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     add_filter( 'wp_parsidate_hook_deactivator_raw_list', [ $this, 'addDateHooksToDeactivator' ] );
   }
 
   public function addDateHooksToDeactivator( $rawList ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $rawList;
+    }
+
     $rawList .= "\ndate_i18n,dashboard_widgets_content,LLAR\Core\LimitLoginAttempts\ndate_i18n,options_page,LLAR\Core\LimitLoginAttempts\nwp_date,dashboard_widgets_content,LLAR\Core\LimitLoginAttempts\nwp_date,options_page,LLAR\Core\LimitLoginAttempts";
 
     return $rawList;

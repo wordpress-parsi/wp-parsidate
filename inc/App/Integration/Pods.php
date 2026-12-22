@@ -15,7 +15,7 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
-use WPParsidate\Helper\{Assets, Number};
+use WPParsidate\Helper\{Assets, Multilingual, Number};
 use WPParsidate\Core\Names;
 use WPParsidate\Core\WPP_ParsiDate;
 
@@ -32,6 +32,13 @@ class Pods extends Addon {
     }
 
     if ( ! $this->getSetting( 'jalali_date_fields', true ) ) {
+      return;
+    }
+
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip when Polylang or WPML reports a non-Persian language. Callbacks
+    // re-check the language because Polylang can resolve it after init.
+    if ( Multilingual::isNonPersian() ) {
       return;
     }
 
@@ -58,7 +65,7 @@ class Pods extends Addon {
    * @return bool|string|array
    */
   public function validateDateField( $valid, $value ) {
-    if ( true !== $valid || ! is_string( $value ) ) {
+    if ( Multilingual::isNonPersian() || true !== $valid || ! is_string( $value ) ) {
       return $valid;
     }
 
@@ -81,7 +88,7 @@ class Pods extends Addon {
    * @return mixed The pieces, unchanged if another filter did not return an array.
    */
   public function preparePodItemDates( $pieces ) {
-    if ( ! is_array( $pieces ) ) {
+    if ( Multilingual::isNonPersian() || ! is_array( $pieces ) ) {
       return $pieces;
     }
 
@@ -212,7 +219,7 @@ class Pods extends Addon {
   }
 
   public function enqueueAssets(): void {
-    if ( ! $this->getSetting( 'jalali_date_fields', true ) ) {
+    if ( Multilingual::isNonPersian() || ! $this->getSetting( 'jalali_date_fields', true ) ) {
       return;
     }
 

@@ -16,7 +16,7 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
-use WPParsidate\Helper\{Assets, Date, Number, Param, TextProtector, WordPress};
+use WPParsidate\Helper\{Assets, Date, Multilingual, Number, Param, TextProtector, WordPress};
 use WPParsidate\Settings\Settings;
 
 /**
@@ -89,6 +89,13 @@ class Brizy extends Addon {
    * @return void
    */
   public function initAction(): void {
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip when Polylang or WPML reports a non-Persian language. Callbacks
+    // re-check the language because Polylang can resolve it after init.
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     add_filter( 'brizy_content', [ $this, 'filterContent' ], 999, 4 );
   }
 
@@ -114,6 +121,10 @@ class Brizy extends Addon {
    *               otherwise the converted HTML.
    */
   public function filterContent( $html, $project = null, $post = null, $context = null ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $html;
+    }
+
     // Brizy re-uses brizy_content for its raw inline CSS/JS assets inside
     // wp_enqueue_scripts (asset-enqueue-manager.php). That is machine code,
     // never visible text: converting its digits would produce invalid CSS
@@ -236,7 +247,8 @@ class Brizy extends Addon {
    * @return void
    */
   public function adminEnqueueScriptsAction(): void {
-    if ( ! $this->getSetting( 'editor_font', true )
+    if ( Multilingual::isNonPersian()
+         || ! $this->getSetting( 'editor_font', true )
          || ! Settings::get( 'enable_fonts', false )
          || ! $this->isBrizyEditorScreen() ) {
       return;
@@ -263,7 +275,8 @@ class Brizy extends Addon {
    * @return void
    */
   public function wpEnqueueScriptsAction(): void {
-    if ( is_admin()
+    if ( Multilingual::isNonPersian()
+         || is_admin()
          || ! isset( $_REQUEST['is-editor-iframe'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
          || ! $this->getSetting( 'editor_font', true )
          || ! Settings::get( 'enable_fonts', false ) ) {

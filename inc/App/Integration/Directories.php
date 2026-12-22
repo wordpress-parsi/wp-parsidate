@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
 use WPParsidate\Core\Names;
-use WPParsidate\Helper\Assets;
+use WPParsidate\Helper\{Assets, Multilingual};
 
 class Directories extends Addon {
   /**
@@ -56,6 +56,13 @@ class Directories extends Addon {
       return;
     }
 
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip when Polylang or WPML reports a non-Persian language. Callbacks
+    // re-check the language because Polylang can resolve it after init.
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     // Fires whenever Directories loads its form scripts (admin + front-end),
     // including for AJAX rendered forms. A form containing a date field
     // requests the 'datepicker'/'daterange' script options.
@@ -77,6 +84,10 @@ class Directories extends Addon {
    * @return void
    */
   public function registerFormScripts( $options = [] ): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $options = (array) $options;
 
     // An empty list means "every form script" (direct Form_Scripts() call).
@@ -96,6 +107,10 @@ class Directories extends Addon {
    * @return void
    */
   public function enqueueWhenDirectoriesLoaded(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     if ( wp_script_is( 'drts', 'enqueued' ) || wp_script_is( 'drts-form', 'enqueued' ) ) {
       $this->enqueueAssets();
     }

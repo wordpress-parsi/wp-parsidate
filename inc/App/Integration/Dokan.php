@@ -29,7 +29,7 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
-use WPParsidate\Helper\{Assets, Number};
+use WPParsidate\Helper\{Assets, Multilingual, Number};
 use WPParsidate\Core\Names;
 
 class Dokan extends Addon {
@@ -182,6 +182,14 @@ class Dokan extends Addon {
       return;
     }
 
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip when Polylang or WPML reports a non-Persian language. Callbacks
+    // re-check the language because Polylang can resolve it after init
+    // (for example on the wp action when the language is set from content).
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     // Enqueue assets for datepicker replacement
     add_action( 'wp_enqueue_scripts', [ $this, 'enqueueFrontAssets' ] );
     add_action( 'admin_enqueue_scripts', [ $this, 'enqueueAdminAssets' ] );
@@ -210,7 +218,7 @@ class Dokan extends Addon {
    * Enqueue frontend (vendor dashboard) assets
    */
   public function enqueueFrontAssets(): void {
-    if ( ! is_user_logged_in() ) {
+    if ( Multilingual::isNonPersian() || ! is_user_logged_in() ) {
       return;
     }
 
@@ -231,6 +239,10 @@ class Dokan extends Addon {
    * Enqueue admin assets
    */
   public function enqueueAdminAssets(): void {
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     $screen = get_current_screen();
     if ( ! $screen ) {
       return;
@@ -422,7 +434,7 @@ class Dokan extends Addon {
    * @return void
    */
   public function convertPersianNumbersInPost(): void {
-    if ( ! $this->getSetting( 'fix_withdraw_numbers', false ) ) {
+    if ( Multilingual::isNonPersian() || ! $this->getSetting( 'fix_withdraw_numbers', false ) ) {
       return;
     }
 
@@ -445,7 +457,7 @@ class Dokan extends Addon {
    * @return void
    */
   public function convertPostedDatesToGregorian(): void {
-    if ( ! $this->getSetting( 'fix_product_dates', true ) && ! $this->getSetting( 'fix_datepicker', true ) ) {
+    if ( Multilingual::isNonPersian() || ( ! $this->getSetting( 'fix_product_dates', true ) && ! $this->getSetting( 'fix_datepicker', true ) ) ) {
       return;
     }
 
@@ -516,7 +528,7 @@ class Dokan extends Addon {
    * @return array|object
    */
   public function filterVendorProductMonths( $months, $postType ) {
-    if ( 'product' !== $postType || ! function_exists( 'dokan_is_seller_dashboard' ) || ! dokan_is_seller_dashboard() ) {
+    if ( Multilingual::isNonPersian() || 'product' !== $postType || ! function_exists( 'dokan_is_seller_dashboard' ) || ! dokan_is_seller_dashboard() ) {
       return $months;
     }
 
@@ -619,7 +631,7 @@ class Dokan extends Addon {
    * @return array
    */
   public function convertJalaliMonthFilter( $args ): array {
-    if ( empty( $args['m'] ) || ! is_string( $args['m'] ) ) {
+    if ( Multilingual::isNonPersian() || empty( $args['m'] ) || ! is_string( $args['m'] ) ) {
       return $args;
     }
 
@@ -678,6 +690,10 @@ class Dokan extends Addon {
    * @return string
    */
   public function fixWithdrawAmountDisplay( string $amount ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $amount;
+    }
+
     return Number::fixNumber( $amount );
   }
 
@@ -689,6 +705,10 @@ class Dokan extends Addon {
    * @return string
    */
   public function fixWithdrawMethodDisplay( string $value ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $value;
+    }
+
     return Number::fixNumber( $value );
   }
 

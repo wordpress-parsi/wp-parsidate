@@ -12,13 +12,20 @@ namespace WPParsidate\App\Integration;
 defined( 'ABSPATH' ) || exit;
 
 use WPParsidate\Addons\Addon;
-use WPParsidate\Helper\Number;
+use WPParsidate\Helper\{Multilingual, Number};
 
 class EDD extends Addon {
   public string $addonID = 'edd';
   public string $currentTab = 'integration';
 
   public function initAction(): void {
+    // Run in any WordPress locale when no Polylang/WPML language is set.
+    // Skip when Polylang or WPML reports a non-Persian language. Callbacks
+    // re-check the language because Polylang can resolve it after init.
+    if ( Multilingual::isNonPersian() ) {
+      return;
+    }
+
     if ( $this->getSetting( 'add_toman_currency', false ) ) {
       add_filter( 'edd_currencies', [ $this, 'addTomanCurrency' ] );
     }
@@ -38,6 +45,10 @@ class EDD extends Addon {
   }
 
   public function removeDecimals( $decimals, $amount, $currencyCode ): int {
+    if ( Multilingual::isNonPersian() ) {
+      return $decimals;
+    }
+
     if ( in_array( $currencyCode, [ 'RIAL', 'TOMAN' ] ) ) {
       return 0;
     }
@@ -46,6 +57,10 @@ class EDD extends Addon {
   }
 
   public function addTomanCurrency( $currencies ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $currencies;
+    }
+
     $currencies['TOMAN'] = esc_html__( 'Iran Toman (Toman)', 'wp-parsidate' );
 
     return $currencies;
@@ -55,6 +70,10 @@ class EDD extends Addon {
    * Change English number to Persian
    */
   public function fixNumbersToPersian( $content ): string {
+    if ( Multilingual::isNonPersian() ) {
+      return $content;
+    }
+
     return Number::fixNumber( $content );
   }
 
@@ -62,6 +81,10 @@ class EDD extends Addon {
    * RIAL fix for EDD
    */
   public function fixCurrency( $price, $did ) {
+    if ( Multilingual::isNonPersian() ) {
+      return $price;
+    }
+
     return str_replace( [ 'RIAL', 'TOMAN' ], [ 'ریال', 'تومان' ], $price );
   }
 
