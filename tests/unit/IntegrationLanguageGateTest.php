@@ -21,6 +21,7 @@ use WPParsidate\App\Integration\ParsigateDemo;
 use WPParsidate\App\Integration\Pods as PodsAddon;
 use WPParsidate\App\Integration\RankMath as RankMathAddon;
 use WPParsidate\App\Integration\SchemaPro;
+use WPParsidate\App\Integration\TeraWallet as TeraWalletAddon;
 use WPParsidate\App\Integration\UltimateMember;
 use WPParsidate\App\Integration\WooCommerce as WooCommerceAddon;
 use WPParsidate\Helper\Number;
@@ -1129,6 +1130,97 @@ class IntegrationLanguageGateTest extends WP_UnitTestCase {
       $this->assertSame( 'IRR', apply_filters( 'rank_math/snippet/rich_snippet_product_entity', $entity )['offers']['priceCurrency'] );
       $this->assertSame( $convertedData, apply_filters( 'rank_math/json_ld', $jsonld, null ) );
     } finally {
+      $this->restoreHooks( $saved );
+    }
+  }
+
+  public function test_terawallet_gate_and_callbacks_follow_language(): void {
+    $this->applyLocale( 'en_US' );
+    $this->applySetting( 'datepicker', true );
+
+    $hooks        = array( 'wp_enqueue_scripts', 'admin_enqueue_scripts' );
+    $assetHandle  = WP_PARSI_KEY . '_terawallet-jalali-date';
+    $engineHandle = WP_PARSI_KEY . '_jalali_date';
+    $libraryHandle = WP_PARSI_KEY . '_jalali_datepicker';
+    $savedGet     = $_GET;
+
+    foreach ( array( $assetHandle, $engineHandle, $libraryHandle ) as $handle ) {
+      wp_dequeue_script( $handle );
+      wp_dequeue_style( $handle );
+    }
+
+    $GLOBALS['wppd_test_pll_language'] = 'en';
+    $saved = $this->captureHooks( $hooks );
+
+    try {
+      $addon = ( new ReflectionClass( TeraWalletAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertFalse( has_action( 'wp_enqueue_scripts', array( $addon, 'enqueueFrontAssets' ) ) );
+      $this->assertFalse( has_action( 'admin_enqueue_scripts', array( $addon, 'enqueueAdminAssets' ) ) );
+    } finally {
+      $this->restoreHooks( $saved );
+      $_GET = $savedGet;
+    }
+
+    $GLOBALS['wppd_test_pll_language'] = false;
+    $saved = $this->captureHooks( $hooks );
+
+    try {
+      $addon = ( new ReflectionClass( TeraWalletAddon::class ) )->newInstanceWithoutConstructor();
+      $addon->initAction();
+
+      $this->assertNotFalse( has_action( 'wp_enqueue_scripts', array( $addon, 'enqueueFrontAssets' ) ) );
+      $this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( $addon, 'enqueueAdminAssets' ) ) );
+
+      // The language is unknown, so the statement callback enqueues.
+      $_GET['wallet_action'] = 'statement';
+      $addon->enqueueFrontAssets();
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      wp_dequeue_script( $assetHandle );
+      wp_dequeue_style( $assetHandle );
+
+      // Other wallet views do not load the datepicker.
+      unset( $_GET['wallet_action'] );
+      $addon->enqueueFrontAssets();
+      $this->assertFalse( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      $_GET['page'] = 'terawallet-exporter';
+      $addon->enqueueAdminAssets( 'admin_page_terawallet-exporter' );
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      wp_dequeue_script( $assetHandle );
+      wp_dequeue_style( $assetHandle );
+
+      // Polylang resolves a non-Persian language later.
+      $GLOBALS['wppd_test_pll_language'] = 'en';
+
+      $_GET['wallet_action'] = 'statement';
+      $addon->enqueueFrontAssets();
+      $this->assertFalse( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      $_GET['page'] = 'woo-wallet-referral-report';
+      $addon->enqueueAdminAssets( 'terawallet_page_woo-wallet-referral-report' );
+      $this->assertFalse( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      $GLOBALS['wppd_test_pll_language'] = 'fa';
+
+      $addon->enqueueFrontAssets();
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+
+      wp_dequeue_script( $assetHandle );
+      wp_dequeue_style( $assetHandle );
+
+      $addon->enqueueAdminAssets( 'terawallet_page_woo-wallet-referral-report' );
+      $this->assertTrue( wp_script_is( $assetHandle, 'enqueued' ) );
+    } finally {
+      foreach ( array( $assetHandle, $engineHandle, $libraryHandle ) as $handle ) {
+        wp_dequeue_script( $handle );
+        wp_dequeue_style( $handle );
+      }
+
+      $_GET = $savedGet;
       $this->restoreHooks( $saved );
     }
   }

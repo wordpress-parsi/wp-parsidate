@@ -38,6 +38,7 @@ The functional groups below follow the comments in `inc/App/Integration/Integrat
 | [WooCommerce](woocommerce/WOOCOMMERCE_INTEGRATION.md) | `woocommerce` | `fix_prices`, `fix_persian_postcode`, `fix_persian_phone`, `dropdown_cities`, `validate_postcode`, `validate_phone`, `analytics_shamsi_date`, `fix_email_content_dates`, `fix_email_content_numbers` — all default `false` | Persian digits in prices/checkout/postcode/phone, Iranian phone/postcode validation, city dropdown for classic and block checkout, Jalali admin dates/datepickers, analytics date overlay, email number/date handling, and legacy Iranian gateway support with ParsiGate migration. |
 | [Easy Digital Downloads](edd/EDD_INTEGRATION.md) | `edd` | `fix_prices`, `remove_decimals`, `add_toman_currency`, `fix_currency` — all default `false` | Toman currency support, Persian currency labels, Persian price digits, optional decimal removal. |
 | [Dokan / Dokan Pro](dokan/DOKAN_INTEGRATION.md) | `dokan` | `fix_dates_display=true`, `fix_datepicker=true`, `fix_product_dates=true`, `fix_withdraw_numbers=false`, `fix_store_hours=false` when Pro is active | Jalali vendor/admin dates, Jalali datepickers with hidden Gregorian values, Persian withdraw digits, product/month filters, Pro store hours. See [Dokan guide](dokan/DOKAN_INTEGRATION.md). |
+| [TeraWallet](terawallet/TERAWALLET_INTEGRATION.md) | `terawallet` | `datepicker=true` | Jalali datepickers for the account-statement From/To filters, admin referral-report filters and admin export date filters; hidden Gregorian inputs preserve submitted/stored values. Displayed wallet dates continue through the global `date_i18n` conversion. |
 | [Bulky Bulk Edit Products](bulky-bulk-edit-products-woo/BULKY_INTEGRATION.md) | `bulky_bulk_edit_products_woo` | — | Suppresses global `date_i18n()` / `wp_date()` conversion inside Bulky product data handling. |
 
 ### Customizations
@@ -91,6 +92,7 @@ Active integrations transform values or UI directly:
 
 - WooCommerce
 - Dokan
+- TeraWallet
 - ACF
 - JetEngine
 - Directories

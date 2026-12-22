@@ -14,6 +14,7 @@ class Integration {
     new WooCommerce();
     new EDD();
     new Dokan();
+    new TeraWallet();
     new BulkyBulkEditProductsWooCommerce();
 
     // Marketing

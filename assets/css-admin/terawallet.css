@@ -1,0 +1,34 @@
+/*
+ * Keeps TeraWallet's native date-input styling on the visible Jalali input.
+ * TeraWallet styles its date fields with `input[type=date]` selectors, which
+ * no longer match once the visible input becomes a text field for the Jalali
+ * picker.
+ */
+.ww-stmt-field input.wppd-terawallet-jalali-input {
+  background: #fff;
+  border: 1px solid var(--stmt-rule, #dcdcde);
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: var(--stmt-ink, #1d2327);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.3;
+  margin: 0;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  width: auto;
+}
+
+.ww-stmt-field input.wppd-terawallet-jalali-input:focus {
+  border-color: var(--stmt-accent, #483de0);
+  outline: 2px solid rgba(72, 61, 224, .25);
+  outline-offset: 1px;
+}
+
+.terawallet-exporter-wrapper .terawallet-exporter input.wppd-terawallet-jalali-input {
+  border-radius: 4px;
+  max-width: 100%;
+  padding: 4px 8px;
+  width: 220px;
+}
