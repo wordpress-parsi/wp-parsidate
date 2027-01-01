@@ -684,6 +684,9 @@ class WooCommerce extends Addon {
    * @since 6.4.2
    */
   private function isOrderEditScreen(): bool {
+    if ( ! function_exists( 'get_current_screen' ) ) {
+        return false;
+    }
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen detection.
     if ( ! is_admin() || sanitize_key( wp_unslash( $_GET['action'] ?? '' ) ) !== 'edit' ) {
       return false;
